@@ -4,6 +4,26 @@
 > La página principal (`index.html` + `relieve3d.js`) usa ahora **esculturas con volumen real**. Lo de abajo de
 > la línea «Prototipo 1» describe la versión anterior y su formato de mapa de altura, que **ya no es el entregable**.
 
+## Método (pedido por Webb, 23 dic): del dibujo a la escultura, paso a paso
+
+1. **Dibujo 2D** del arabesco, que Webb aprueba. Están en `dibujo/` (elegidos: `arabesco-a.png` y `ronda2-d.png`;
+   otras opciones en `dibujo/reserva/`).
+2. **Relieve a partir del dibujo:** `node herramientas/dibujo_a_malla.mjs dibujo/x.png /tmp/x` rellena las formas
+   cerradas, les da perfil redondeado, graba las líneas interiores como venas y saca la malla; luego `empacar.mjs`.
+   **Aquí estamos.** Todavía no hay capas ni vacío debajo: todo sube desde la pared.
+3. Grabar más detalle y dar capas (qué pasa por encima de qué, hojas despegadas).
+4. Afinar cómo reacciona al cursor.
+
+La página monta los paneles uno debajo del otro como un solo arabesco continuo; cada malla (~1 MB, ~185 mil
+triángulos) se descarga cuando está por entrar en pantalla.
+
+### Para montar el motor en otra página
+
+Archivos: `relieve3d.js`, `vendor/meshopt_decoder.module.js` y las mallas de `assets/`. El módulo exporta
+`crearRelieve(canvas, opciones)`; `opciones.piezas` es una lista (o una función `(ancho, alto) => lista`) de
+`{ malla, x, y, tam, rot, espejo }` en píxeles de página, donde `tam` es el alto del panel. Devuelve
+`{ parametros, ajustar(), quieto(), estadisticas(), costoPorCuadro() }`, o `null` si no hay WebGL 2.
+
 ## Qué cambió y por qué
 
 La referencia (immersive-g.com) no usa mapas de altura: revisé su archivo y son esculturas reales (80–100 mil

@@ -54,7 +54,7 @@
   </section>
   <section class="cen">
     <h2>Un solo aroma en toda la línea.</h2>
-    <p>La pieza de prueba es una orquídea centroamericana real (Lycaste virginalis), escaneada por el Smithsonian y de dominio público (CC0). Las piezas definitivas vendrán de la sesión de modelos.</p>
+    <p>El arabesco sale de dos dibujos en 2D (A y D), convertidos en relieve: formas rellenas, perfil redondeado y venas grabadas. Las piezas definitivas vendrán de la sesión de modelos.</p>
   </section>
   <section class="der">
     <h2>Fin de la prueba.</h2>
@@ -89,13 +89,10 @@
   const q = new URLSearchParams(location.search);
   const r = crearRelieve(document.getElementById('pared'), {
     sinWebgl: q.has('sinwebgl'), quieto: q.has('quieto'), permitirSoftware: q.has('software'), suavizado: q.get('aa') !== '0', adaptar: !q.has('fijo'), sinPiezas: q.has('sinpiezas'), sinSombra: q.has('sinsombra'),
-    piezas: (w, h) => { const m = w < 700, s = Math.min(w, 1300); return [
-      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .7), y: h * (m ? .74 : .52), tam: m ? w * 1.2 : s * .6, rot: -8 },
-      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .27), y: h * 1.55, tam: m ? w * 1.0 : s * .5, rot: 6 },
-      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .68), y: h * 2.55, tam: m ? w * 1.2 : s * .66, rot: 172, espejo: true },
-      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .5), y: h * 3.3, tam: m ? w * .8 : s * .36, rot: -40, espejo: true },
-      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .3), y: h * 4.5, tam: m ? w * 1.15 : s * .6, rot: 20 },
-    ]; },
+    // Un solo arabesco continuo a todo lo largo de la página: los paneles A y D se alternan y empatan por el tallo central.
+    piezas: (w, h) => { const m = w < 700, tam = m ? w * 2.6 : Math.min(1500, w * 1.02), x = w * (m ? .5 : .73);
+      const largo = Math.max(document.documentElement.scrollHeight, h * 5), n = Math.ceil(largo / tam);
+      return Array.from({ length: n }, (_, i) => ({ malla: i % 2 ? 'assets/arabesco_d.malla' : 'assets/arabesco_a.malla', x, y: tam * (i + .5), tam, espejo: i % 4 > 1 })); },
     ...(q.get('modo') ? { modo: q.get('modo') } : {}), ...(q.get('dpr') ? { dprMax: +q.get('dpr') } : {}),
   });
   window.relieve = r;
