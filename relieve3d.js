@@ -181,7 +181,9 @@ export function crearRelieve(canvas, opciones = {}) {
 
   let cw = 1, ch = 1, escala = 1, piezas = [];
   const esTactil = !hayHover;
-  function colocar() { piezas = typeof P.piezas === 'function' ? P.piezas(cw, ch) : P.piezas; for (const z of piezas) cargarMalla(z.malla); }
+  function colocar() { piezas = typeof P.piezas === 'function' ? P.piezas(cw, ch) : P.piezas; pedirCercanas(scrollY); }
+  // Cada malla se descarga cuando su pieza está a menos de pantalla y media: la primera carga solo trae lo que se ve.
+  function pedirCercanas(sy) { for (const z of piezas) if (z.y + z.tam > sy - ch && z.y - z.tam < sy + ch * 2.5) cargarMalla(z.malla); }
   function medir(forzar) {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     const dpr = Math.min(devicePixelRatio || 1, P.dprMax) * escala, bw = Math.round(w * dpr), bh = Math.round(h * dpr);
@@ -242,7 +244,7 @@ export function crearRelieve(canvas, opciones = {}) {
     const dt = tPrev ? Math.min((t - tPrev) / 1000, .05) : 1 / 60;
     if (tPrev) tiempos[nT++ % tiempos.length] = t - tPrev;
     tPrev = t;
-    const sy = scrollY, dy = sy - scrollPrev; scrollPrev = sy; if (dy) ultimoScroll = t;
+    const sy = scrollY, dy = sy - scrollPrev; scrollPrev = sy; if (dy) { ultimoScroll = t; pedirCercanas(sy); }
     const fijo = estaQuieto();
     const radio = P.radio || Math.max(170, Math.min(cw, ch) * (esTactil ? .55 : .3));
     if (!fijo) {

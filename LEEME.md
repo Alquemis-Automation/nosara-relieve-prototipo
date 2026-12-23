@@ -30,6 +30,12 @@ Un mapa de altura no puede tener nada por debajo, así que el motor nuevo dibuja
 - Detalle: entre 150 mil y 1 millón de triángulos en el original; el preparador lo baja a ~120 mil y guarda el
   detalle fino en las normales.
 - Partes delgadas con algo de grosor (no láminas de una sola cara) y sin piso ni pedestal.
+- **Orientación:** la pieza parada, con el frente mirando hacia −Y de Blender (lo que se ve desde la vista frontal)
+  y +Z hacia arriba. La cara que va contra la pared es la de +Y: no hay que marcarla, el preparador apoya el punto
+  más profundo en la pared (`--frente=y`). Si viene acostada (frente hacia +Z), no hace falta opción.
+- **Tope por pieza ya preparada:** 120 mil triángulos (~600 KB). El sitio de prelanzamiento lleva entre cuatro y
+  seis piezas; cada malla se descarga sola cuando su pieza está a menos de pantalla y media, así que la primera
+  carga solo trae la primera.
 
 Preparar y empacar:
 
