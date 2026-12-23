@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Motor de relieve · prototipo · Nosara Hair</title>
+<title>Relieve con volumen · prototipo 2 · Nosara Hair</title>
 <meta name="theme-color" content="#e9e4db">
-<link rel="preload" as="image" href="assets/relieve.webp" fetchpriority="high">
 <style>
   :root { --base: #e9e4db; --tinta: #2b2622; --suave: #6d655c; }
   * { box-sizing: border-box; }
@@ -43,7 +42,7 @@
   <section>
     <div class="marca">Nosara Hair · prototipo del relieve</div>
     <h1>Del panal a tu cabello.</h1>
-    <p>Mové el cursor sobre la pared. En teléfono, deslizá la página con el dedo. Este texto es HTML de verdad: se puede seleccionar, lo lee un lector de pantalla y lo encuentra Google.</p>
+    <p>Mové el cursor sobre la pared. En teléfono, deslizá la página con el dedo. Las piezas son esculturas con volumen real: primero aparecen como papel marcado y después se levantan.</p>
   </section>
   <section class="der">
     <h2>Miel de mariola, de la Península de Nicoya.</h2>
@@ -55,7 +54,7 @@
   </section>
   <section class="cen">
     <h2>Un solo aroma en toda la línea.</h2>
-    <p>Más relleno. El ornamento es provisional: un arabesco generado por código mientras llegan los relieves definitivos.</p>
+    <p>La pieza de prueba es una orquídea centroamericana real (Lycaste virginalis), escaneada por el Smithsonian y de dominio público (CC0). Las piezas definitivas vendrán de la sesión de modelos.</p>
   </section>
   <section class="der">
     <h2>Fin de la prueba.</h2>
@@ -73,7 +72,7 @@
       <label><input type="radio" name="modo" value="ambos">Scroll + dedo</label>
       <label><input type="radio" name="modo" value="inclinacion">Inclinación</label>
     </fieldset>
-    <label>Fuerza <input type="range" data-p="fuerza" min="0.2" max="2" step="0.05"><output></output></label>
+    <label>Perspectiva <input type="range" data-p="perspectiva" min="0" max="1.5" step="0.05"><output></output></label>
     <label>Grano <input type="range" data-p="grano" min="0" max="2" step="0.05"><output></output></label>
     <label>Luz (ángulo) <input type="range" data-p="luzAngulo" min="0" max="360" step="1"><output></output></label>
     <label>Luz (altura) <input type="range" data-p="luzAltura" min="0" max="1" step="0.02"><output></output></label>
@@ -86,10 +85,17 @@
 </details>
 
 <script type="module">
-  import { crearRelieve } from './relieve.js';
+  import { crearRelieve } from './relieve3d.js';
   const q = new URLSearchParams(location.search);
   const r = crearRelieve(document.getElementById('pared'), {
-    sinWebgl: q.has('sinwebgl'), quieto: q.has('quieto'), permitirSoftware: q.has('software'),
+    sinWebgl: q.has('sinwebgl'), quieto: q.has('quieto'), permitirSoftware: q.has('software'), suavizado: q.get('aa') !== '0', adaptar: !q.has('fijo'), sinPiezas: q.has('sinpiezas'), sinSombra: q.has('sinsombra'),
+    piezas: (w, h) => { const m = w < 700, s = Math.min(w, 1300); return [
+      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .7), y: h * (m ? .74 : .52), tam: m ? w * 1.2 : s * .6, rot: -8 },
+      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .27), y: h * 1.55, tam: m ? w * 1.0 : s * .5, rot: 6 },
+      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .68), y: h * 2.55, tam: m ? w * 1.2 : s * .66, rot: 172, espejo: true },
+      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .5), y: h * 3.3, tam: m ? w * .8 : s * .36, rot: -40, espejo: true },
+      { malla: 'assets/orquidea.malla', x: w * (m ? .5 : .3), y: h * 4.5, tam: m ? w * 1.15 : s * .6, rot: 20 },
+    ]; },
     ...(q.get('modo') ? { modo: q.get('modo') } : {}), ...(q.get('dpr') ? { dprMax: +q.get('dpr') } : {}),
   });
   window.relieve = r;
@@ -107,7 +113,7 @@
     });
     document.getElementById('quieto').checked = q.has('quieto');
     document.getElementById('quieto').addEventListener('change', (e) => r.quieto(e.target.checked));
-    setInterval(() => { const s = r.estadisticas(); datos.textContent = s.cuadros ? `${s.fps} cuadros/s · mediana ${s.mediana} ms · p95 ${s.p95} ms\npeor ${s.peor} ms · ${s.sobre20ms} de ${s.cuadros} sobre 20 ms\nlienzo ${s.lienzo} · escala ${s.escala}\n${s.activo ? 'dibujando' : 'en reposo (0 trabajo)'}\npeso: ${peso()}` : 'esperando…'; }, 500);
+    setInterval(() => { const s = r.estadisticas(); datos.textContent = s.cuadros ? `${s.fps} cuadros/s · mediana ${s.mediana} ms · p95 ${s.p95} ms\npeor ${s.peor} ms · ${s.sobre20ms} de ${s.cuadros} sobre 20 ms\nlienzo ${s.lienzo} · escala ${s.escala}\n${s.piezas} piezas a la vista · mallas ${s.mallasKB} KB\n${s.activo ? 'dibujando' : 'en reposo (0 trabajo)'}\npeso: ${peso()}` : 'esperando…'; }, 500);
   }
 </script>
 </body>

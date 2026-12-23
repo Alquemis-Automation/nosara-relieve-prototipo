@@ -1,3 +1,66 @@
+# Motor de relieve — prototipo 2 (volumen real)
+
+> **Estado (23 dic 2026):** el prototipo 1 (relieve como mapa de altura) quedó en `plano.html` + `relieve.js`.
+> La página principal (`index.html` + `relieve3d.js`) usa ahora **esculturas con volumen real**. Lo de abajo de
+> la línea «Prototipo 1» describe la versión anterior y su formato de mapa de altura, que **ya no es el entregable**.
+
+## Qué cambió y por qué
+
+La referencia (immersive-g.com) no usa mapas de altura: revisé su archivo y son esculturas reales (80–100 mil
+triángulos por panel, con 10–32 % de caras mirando hacia abajo, es decir, con vacío debajo de hojas y pétalos).
+Un mapa de altura no puede tener nada por debajo, así que el motor nuevo dibuja mallas.
+
+## Cómo funciona
+
+- **Pieza:** una malla acostada sobre la pared, con la profundidad comprimida como bajorrelieve pero conservando los vacíos.
+- **Etapas por vértice**, según una máscara que sigue al puntero: pared lisa → papel marcado (se insinúan pliegues y
+  rayas finas, sin altura) → se levanta por capas (lo más alto de último) → volumen pleno. Al irse el puntero recorre
+  las mismas etapas al revés y la pared queda limpia.
+- **Luz:** el mismo yeso para pared y piezas (aplastada, la pieza es indistinguible de la pared). Sombra proyectada
+  sobre la pared y entre partes de la pieza; oclusión horneada en los vértices.
+- **Sin librería de escena:** WebGL 2 directo (8,5 KB comprimido) + decodificador de mallas meshoptimizer (7,7 KB).
+- Igual que antes: scroll del navegador, texto HTML, cero cuadros en reposo, respeta «reducir movimiento»
+  (muestra las piezas ya levantadas, quietas), respaldo sin WebGL.
+
+## Formato de entrega de esculturas (para la sesión de modelos)
+
+- **GLB con geometría real** (no mapa de altura). Sin texturas ni materiales: solo la forma.
+- Una pieza por archivo, pensada para verse **de frente** (como un bajorrelieve). Puede tener hojas y pétalos
+  sueltos de la base: el vacío de abajo es justo lo que se busca.
+- Detalle: entre 150 mil y 1 millón de triángulos en el original; el preparador lo baja a ~120 mil y guarda el
+  detalle fino en las normales.
+- Partes delgadas con algo de grosor (no láminas de una sola cara) y sin piso ni pedestal.
+
+Preparar y empacar:
+
+```
+blender -b --python herramientas/preparar_blender.py -- pieza.glb /tmp/pieza 120000 0.13 [--frente=y] [--cortar=0.2] [--voltear]
+MODULOS=/ruta/a/node_modules node herramientas/empacar.mjs /tmp/pieza assets/pieza.malla
+```
+
+(`empacar.mjs` necesita el paquete `meshoptimizer` de npm.) En la página, cada pieza se coloca con
+`{ malla, x, y, tam, rot, espejo }` en píxeles de página.
+
+## Medido (23 dic 2026, Chrome, GPU Apple M1 Pro)
+
+- Pieza de prueba: orquídea *Lycaste virginalis* escaneada por el Smithsonian (CC0), 114 506 triángulos → **584 KB** (513 KB con gzip).
+- Primera carga total: ~605 KB (malla + página + motor + decodificador).
+- Costo de dibujar un cuadro con dos piezas levantadas (229 mil triángulos, dos pasadas): **3,1 ms** a 2880×1800;
+  3,0–3,2 ms en teléfono emulado con CPU 4× más lenta (hay 16,7 ms disponibles).
+- Teléfono emulado 390×844: 60 cuadros/s, 0 de 336 cuadros por encima de 20 ms.
+- La Mac estaba con batería baja y Chrome limitaba el escritorio a 30 cuadros/s (también a la página vieja), por
+  eso el dato de escritorio es el costo por cuadro y no los cuadros por segundo.
+
+## Sin probar
+
+- Teléfono real (la emulación no frena la GPU), Safari, Firefox e iOS.
+- Varias piezas distintas a la vez (hoy es una sola malla repetida).
+- El borde de la revelación se ve dentado cuando corta una hoja grande a la mitad.
+
+---
+
+# Prototipo 1
+
 # Motor de relieve — prototipo (desechable)
 
 Demuestra el efecto de immersive-g.com (un bajorrelieve que emerge alrededor del cursor) con otra ingeniería:
