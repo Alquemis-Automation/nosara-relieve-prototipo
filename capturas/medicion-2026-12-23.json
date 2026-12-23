@@ -1,0 +1,197 @@
+{
+ "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+ "pesoEscritorio": {
+  "kB": 148.7,
+  "archivos": 4,
+  "lista": [
+   [
+    "/assets/relieve.webp",
+    141366
+   ],
+   [
+    "/",
+    3668
+   ],
+   [
+    "/relieve.js",
+    7038
+   ],
+   [
+    "/favicon.ico",
+    157
+   ]
+  ],
+  "cargaMs": 710
+ },
+ "escritorioCursor": {
+  "cuadros": 556,
+  "fps": 60,
+  "mediana": 16.7,
+  "p95": 16.7,
+  "p99": 16.8,
+  "peor": 16.8,
+  "sobre20ms": 0,
+  "sobre34ms": 0,
+  "tareasLargas": [
+   132
+  ],
+  "motor": {
+   "cuadros": 557,
+   "fps": 60,
+   "mediana": 16.7,
+   "p95": 16.7,
+   "peor": 16.8,
+   "sobre20ms": 0,
+   "lienzo": "2880×1800",
+   "mascara": "240×150",
+   "escala": 1,
+   "activo": true
+  }
+ },
+ "escritorioScroll": {
+  "cuadros": 362,
+  "fps": 60,
+  "mediana": 16.7,
+  "p95": 16.8,
+  "p99": 16.8,
+  "peor": 16.8,
+  "sobre20ms": 0,
+  "sobre34ms": 0,
+  "tareasLargas": [],
+  "motor": {
+   "cuadros": 363,
+   "fps": 60,
+   "mediana": 16.7,
+   "p95": 16.8,
+   "peor": 16.8,
+   "sobre20ms": 0,
+   "lienzo": "2880×1800",
+   "mascara": "240×150",
+   "escala": 1,
+   "activo": true
+  }
+ },
+ "reposo": false,
+ "pesoTelefono": {
+  "kB": 148.5,
+  "archivos": 3,
+  "lista": [
+   [
+    "/assets/relieve.webp",
+    141366
+   ],
+   [
+    "/?modo=scroll",
+    3668
+   ],
+   [
+    "/relieve.js",
+    7038
+   ]
+  ],
+  "cargaMs": 439
+ },
+ "telefono_scroll": {
+  "cuadros": 442,
+  "fps": 60,
+  "mediana": 16.7,
+  "p95": 16.7,
+  "p99": 16.8,
+  "peor": 16.8,
+  "sobre20ms": 0,
+  "sobre34ms": 0,
+  "tareasLargas": [
+   59,
+   94
+  ],
+  "motor": {
+   "cuadros": 443,
+   "fps": 60,
+   "mediana": 16.7,
+   "p95": 16.7,
+   "peor": 16.8,
+   "sobre20ms": 0,
+   "lienzo": "780×1688",
+   "mascara": "65×141",
+   "escala": 1,
+   "activo": true
+  }
+ },
+ "telefono_dedo": {
+  "cuadros": 442,
+  "fps": 60,
+  "mediana": 16.7,
+  "p95": 16.8,
+  "p99": 16.8,
+  "peor": 16.8,
+  "sobre20ms": 0,
+  "sobre34ms": 0,
+  "tareasLargas": [
+   66,
+   115
+  ],
+  "motor": {
+   "cuadros": 443,
+   "fps": 60,
+   "mediana": 16.7,
+   "p95": 16.8,
+   "peor": 16.8,
+   "sobre20ms": 0,
+   "lienzo": "780×1688",
+   "mascara": "65×141",
+   "escala": 1,
+   "activo": true
+  }
+ },
+ "telefono_dedo_arrastre": {
+  "cuadros": 135,
+  "fps": 60,
+  "mediana": 16.7,
+  "p95": 16.7,
+  "p99": 16.8,
+  "peor": 16.8,
+  "sobre20ms": 0,
+  "sobre34ms": 0,
+  "tareasLargas": [],
+  "motor": {
+   "cuadros": 68,
+   "fps": 60,
+   "mediana": 16.7,
+   "p95": 16.7,
+   "peor": 16.8,
+   "sobre20ms": 0,
+   "lienzo": "780×1688",
+   "mascara": "65×141",
+   "escala": 1,
+   "activo": true
+  }
+ },
+ "telefono_ambos": {
+  "cuadros": 442,
+  "fps": 60,
+  "mediana": 16.7,
+  "p95": 16.7,
+  "p99": 16.8,
+  "peor": 16.8,
+  "sobre20ms": 0,
+  "sobre34ms": 0,
+  "tareasLargas": [
+   67,
+   111
+  ],
+  "motor": {
+   "cuadros": 443,
+   "fps": 60,
+   "mediana": 16.7,
+   "p95": 16.7,
+   "peor": 16.8,
+   "sobre20ms": 0,
+   "lienzo": "780×1688",
+   "mascara": "65×141",
+   "escala": 1,
+   "activo": true
+  }
+ },
+ "quietoActivo": false,
+ "sinWebgl": "sin-webgl"
+}

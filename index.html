@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motor de relieve · prototipo · Nosara Hair</title>
+<meta name="theme-color" content="#e9e4db">
+<link rel="preload" as="image" href="assets/relieve.webp" fetchpriority="high">
+<style>
+  :root { --base: #e9e4db; --tinta: #2b2622; --suave: #6d655c; }
+  * { box-sizing: border-box; }
+  html { background: var(--base); color: var(--tinta); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; line-height: 1.45; }
+  /* El lienzo es fijo y mide el alto GRANDE del visor (lvh): no se redimensiona cuando el teléfono esconde su barra. */
+  #pared { position: fixed; inset: 0 auto auto 0; width: 100vw; height: 100vh; height: 100lvh; display: block; z-index: 0; pointer-events: none; }
+  /* Sin WebGL: la misma pared, ya iluminada, como imagen fija que se desplaza con la página. */
+  .sin-webgl #pared { display: none; }
+  .sin-webgl body { background: var(--base) url(assets/relieve_respaldo.jpg) center top / max(100vw, 900px) auto repeat-y; }
+  main { position: relative; z-index: 1; }
+  section { min-height: 100vh; min-height: 100svh; display: grid; align-content: center; padding: 12vh clamp(20px, 7vw, 120px); }
+  h1, h2 { font-weight: 400; letter-spacing: -0.01em; margin: 0 0 .5em; text-wrap: balance; }
+  h1 { font-size: clamp(2.2rem, 6vw, 5rem); line-height: 1.04; max-width: 14ch; }
+  h2 { font-size: clamp(1.6rem, 3.6vw, 3rem); line-height: 1.1; max-width: 18ch; }
+  p { font-size: clamp(1rem, 1.25vw, 1.2rem); max-width: 42ch; margin: 0 0 1em; color: var(--suave); }
+  .marca { font: 500 .72rem/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .28em; text-transform: uppercase; color: var(--suave); margin-bottom: 2.2em; }
+  .der { justify-items: end; text-align: right; } .cen { justify-items: center; text-align: center; }
+  a { color: inherit; }
+  /* Panel de prueba (no es parte del sitio) */
+  #panel { position: fixed; z-index: 5; right: 10px; bottom: 10px; width: min(300px, calc(100vw - 20px)); font: 12px/1.35 ui-sans-serif, system-ui, sans-serif; background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(0,0,0,.12); border-radius: 10px; color: #222; }
+  #panel summary { padding: 8px 12px; cursor: pointer; font-weight: 600; }
+  #panel .c { padding: 0 12px 12px; display: grid; gap: 8px; }
+  #panel label { display: grid; grid-template-columns: 78px 1fr 34px; gap: 6px; align-items: center; }
+  #panel input[type=range] { width: 100%; }
+  #panel fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  #panel fieldset label { display: inline-flex; gap: 4px; }
+  #panel pre { margin: 0; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; background: rgba(0,0,0,.05); padding: 6px 8px; border-radius: 6px; }
+  #panel button { font: inherit; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<canvas id="pared" aria-hidden="true"></canvas>
+<main>
+  <section>
+    <div class="marca">Nosara Hair · prototipo del relieve</div>
+    <h1>Del panal a tu cabello.</h1>
+    <p>Mové el cursor sobre la pared. En teléfono, deslizá la página con el dedo. Este texto es HTML de verdad: se puede seleccionar, lo lee un lector de pantalla y lo encuentra Google.</p>
+  </section>
+  <section class="der">
+    <h2>Miel de mariola, de la Península de Nicoya.</h2>
+    <p>La página usa el scroll del navegador, sin secuestrarlo. El relieve está pegado a la pared: lo que revelás se va con ella al bajar y se hunde de nuevo a los pocos segundos.</p>
+  </section>
+  <section>
+    <h2>Sin prisa.</h2>
+    <p>Texto de relleno para probar la lectura sobre el relieve. Los colores, la luz y la fuerza son parámetros: los define la dirección de arte, no el motor.</p>
+  </section>
+  <section class="cen">
+    <h2>Un solo aroma en toda la línea.</h2>
+    <p>Más relleno. El ornamento es provisional: un arabesco generado por código mientras llegan los relieves definitivos.</p>
+  </section>
+  <section class="der">
+    <h2>Fin de la prueba.</h2>
+    <p>Abrí el panel de abajo para cambiar el modo de revelado, la luz y el material, y ver los cuadros por segundo medidos en este aparato.</p>
+  </section>
+</main>
+
+<details id="panel">
+  <summary>Panel de prueba</summary>
+  <div class="c">
+    <fieldset id="modos">
+      <label><input type="radio" name="modo" value="puntero">Cursor</label>
+      <label><input type="radio" name="modo" value="scroll">Scroll</label>
+      <label><input type="radio" name="modo" value="dedo">Dedo</label>
+      <label><input type="radio" name="modo" value="ambos">Scroll + dedo</label>
+      <label><input type="radio" name="modo" value="inclinacion">Inclinación</label>
+    </fieldset>
+    <label>Fuerza <input type="range" data-p="fuerza" min="0.2" max="2" step="0.05"><output></output></label>
+    <label>Grano <input type="range" data-p="grano" min="0" max="2" step="0.05"><output></output></label>
+    <label>Luz (ángulo) <input type="range" data-p="luzAngulo" min="0" max="360" step="1"><output></output></label>
+    <label>Luz (altura) <input type="range" data-p="luzAltura" min="0" max="1" step="0.02"><output></output></label>
+    <label>Duración <input type="range" data-p="duracion" min="0.8" max="8" step="0.1"><output></output></label>
+    <label>Material <input type="color" data-p="colorBase"><span></span></label>
+    <label>Sombra <input type="color" data-p="colorSombra"><span></span></label>
+    <label style="grid-template-columns:auto 1fr"><input type="checkbox" id="quieto"> Simular «reducir movimiento»</label>
+    <pre id="datos">midiendo…</pre>
+  </div>
+</details>
+
+<script type="module">
+  import { crearRelieve } from './relieve.js';
+  const q = new URLSearchParams(location.search);
+  const r = crearRelieve(document.getElementById('pared'), {
+    sinWebgl: q.has('sinwebgl'), quieto: q.has('quieto'), permitirSoftware: q.has('software'),
+    ...(q.get('modo') ? { modo: q.get('modo') } : {}), ...(q.get('dpr') ? { dprMax: +q.get('dpr') } : {}),
+  });
+  window.relieve = r;
+  const datos = document.getElementById('datos');
+  const peso = () => { const e = performance.getEntriesByType('resource'); const nav = performance.getEntriesByType('navigation')[0]; const b = e.reduce((s, x) => s + (x.transferSize || x.encodedBodySize || 0), nav ? (nav.transferSize || nav.encodedBodySize || 0) : 0); return (b / 1024).toFixed(0) + ' KB en ' + (e.length + 1) + ' archivos'; };
+  if (!r) { datos.textContent = 'Sin WebGL: se muestra la imagen fija de respaldo.\nPeso: ' + peso(); }
+  else {
+    document.querySelectorAll('#panel [data-p]').forEach((el) => {
+      el.value = r.parametros[el.dataset.p]; const o = el.nextElementSibling; if (o.tagName === 'OUTPUT') o.textContent = el.value;
+      el.addEventListener('input', () => { r.ajustar({ [el.dataset.p]: el.type === 'range' ? +el.value : el.value }); if (o.tagName === 'OUTPUT') o.textContent = el.value; if (el.dataset.p === 'colorBase') document.documentElement.style.setProperty('--base', el.value); });
+    });
+    document.querySelectorAll('#modos input').forEach((el) => {
+      el.checked = el.value === r.modo;
+      el.addEventListener('change', async () => { if (el.value === 'inclinacion') { const p = await r.pedirInclinacion(); if (p !== 'granted') alert('El aparato no dio permiso para leer la inclinación (' + p + ').'); } r.ajustar({ modo: el.value }); });
+    });
+    document.getElementById('quieto').checked = q.has('quieto');
+    document.getElementById('quieto').addEventListener('change', (e) => r.quieto(e.target.checked));
+    setInterval(() => { const s = r.estadisticas(); datos.textContent = s.cuadros ? `${s.fps} cuadros/s · mediana ${s.mediana} ms · p95 ${s.p95} ms\npeor ${s.peor} ms · ${s.sobre20ms} de ${s.cuadros} sobre 20 ms\nlienzo ${s.lienzo} · escala ${s.escala}\n${s.activo ? 'dibujando' : 'en reposo (0 trabajo)'}\npeso: ${peso()}` : 'esperando…'; }, 500);
+  }
+</script>
+</body>
+</html>

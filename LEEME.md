@@ -1,0 +1,94 @@
+# Motor de relieve — prototipo (desechable)
+
+Demuestra el efecto de immersive-g.com (un bajorrelieve que emerge alrededor del cursor) con otra ingeniería:
+scroll nativo, texto en HTML real y sin geometría 3D. Hecho el 23 de diciembre de 2026.
+
+## Cómo verlo
+
+```bash
+node herramientas/servidor.mjs 4317
+```
+
+Abrir `http://localhost:4317/`. Variantes: `?modo=scroll|dedo|ambos|inclinacion|puntero`, `?quieto` (simula «reducir movimiento»),
+`?sinwebgl` (imagen fija de respaldo), `?dpr=1.5` (tope de densidad). El «Panel de prueba» cambia luz, fuerza, material y modo en vivo.
+
+## Cómo funciona
+
+- **Sin librería.** WebGL 1 puro: un triángulo que cubre la pantalla y dos programas. `relieve.js` pesa 7 KB comprimido.
+  Three.js (más de 150 KB) u OGL (unos 13 KB) no aportan nada aquí: no hay escena, cámara ni mallas.
+- **El relieve es una textura**, no geometría: R y G guardan la normal, B la altura. Se ilumina en el fragment shader con luz
+  rasante, sombra proyectada (2 muestras hacia la luz) y oclusión (la altura desenfocada sale gratis del mipmap).
+- **La revelación** es una máscara de 1/6 de la pantalla (240×150 en escritorio) que va y viene entre dos texturas: el pincel sigue al
+  puntero con inercia, la máscara se desvanece en `duracion` segundos y se desplaza con el scroll, así lo revelado queda pegado a la pared.
+  El borde se rompe con ruido generado en el navegador (0 bytes de descarga).
+- **Scroll nativo.** El lienzo es `position: fixed` y mide `100lvh` (no se redimensiona cuando el teléfono esconde su barra).
+  El texto es DOM por encima.
+- **Descansa.** Si nada cambia (cursor quieto, máscara apagada, pestaña oculta) no dibuja ningún cuadro.
+- **Respaldos.** `prefers-reduced-motion`: relieve fijo al 70 %, sin animación, se redibuja solo al hacer scroll.
+  Sin WebGL (o solo por software): `assets/relieve_respaldo.jpg` como fondo CSS. Si el aparato no da, baja resolución (hasta 0,6×) antes que cuadros.
+  Pérdida de contexto WebGL: se reconstruye.
+
+## Parámetros (los define dirección de arte)
+
+`crearRelieve(canvas, { ... })` en `relieve.js`, y `ajustar({...})` en vivo:
+`colorBase`, `colorSombra`, `colorBrillo`, `luzAngulo`, `luzAltura`, `fuerza`, `grano`, `radio`, `duracion`, `dprMax`, `mosaicoMin`, `modo`, `textura`.
+
+## FORMATO DE LOS RELIEVES (para la sesión de modelos 3D)
+
+Entregar en `web/modelos/salida/` **mapas de altura**, uno por mosaico:
+
+| | |
+|---|---|
+| Archivo | PNG, escala de grises, **16 bits**, un solo canal, sin alfa |
+| Tamaño | **2048 × 2048 px** (cuadrado). Si sale a 4096, también sirve: el horneado lo reduce |
+| Valores | Negro (0) = plano de la pared. Blanco (65535) = el punto más alto. **Lineal**, sin gamma ni curvas |
+| Fondo | Exactamente 0 donde no hay relieve (cualquier ruido en el fondo se ve como grumos en la pared) |
+| Contenido | Solo altura: nada de luz, sombra ni color horneados |
+| Bordes | Formas con borde redondeado. Las paredes verticales (salto brusco de 0 a alto) se ven como recortes de cartón |
+| Detalle | El detalle más fino útil es de unos 3 px; más fino se pierde |
+| Repetición | El motor repite el mosaico **en espejo** hacia abajo y a los lados, así que no hace falta que sea repetible, pero lo que toque un borde se verá duplicado en espejo. Mejor dejar 40 px libres en los bordes laterales |
+| Composición | En escritorio se ve el mosaico completo a lo ancho. En teléfono se ve la franja central (un 43 % del ancho): lo importante va al centro |
+| Densidad | El provisional quedó ralo: hay zonas donde el cursor no revela nada. Apuntar a que cualquier círculo de 500 px tenga algo |
+
+Por qué 16 bits: con 8 bits la altura tiene 256 escalones y la luz rasante los delata como terrazas. El navegador no puede leer PNG de
+16 bits, por eso hay un paso de horneado que calcula las normales con toda la precisión y entrega una textura de 8 bits ya lista:
+
+```bash
+node herramientas/hornear.mjs ../modelos/salida/mi_relieve.png mi_relieve   # → assets/mi_relieve.webp y assets/mi_relieve_respaldo.jpg
+# opciones: --prof=60 (altura máxima en px a 2048; más = relieve más pronunciado) --q=90 --lado=2048
+```
+
+Medido con el provisional (2048 px): WebP calidad 90 = **138 KB**, error medio de la normal 1,06°. Calidad 80 = 92 KB (1,19°).
+Sin pérdida = 648 KB (no vale la pena). A 1024 px = 63 KB pero el error sube a 1,59° y se pierde filo.
+Necesita `ffmpeg` y `cwebp` instalados.
+
+## Medidas reales (23 dic 2026)
+
+Chrome real sin ventana, GPU Apple M1 Pro (Metal), con `herramientas/medir.mjs`. Datos crudos en `capturas/medicion-2026-12-23.json`.
+
+| Prueba | Lienzo | Cuadros/s | Mediana | p99 | Peor cuadro | Cuadros > 20 ms |
+|---|---|---|---|---|---|---|
+| Escritorio 1440×900 @2x, cursor | 2880×1800 | 60,0 | 16,7 ms | 16,8 ms | 16,8 ms | 0 de 556 |
+| Escritorio, scroll + cursor | 2880×1800 | 60,0 | 16,7 ms | 16,8 ms | 16,8 ms | 0 de 362 |
+| Teléfono 390×844 @3x, CPU 4× lenta, modo scroll | 780×1688 | 60,0 | 16,7 ms | 16,8 ms | 16,8 ms | 0 de 442 |
+| Teléfono, modo dedo | 780×1688 | 60,0 | 16,7 ms | 16,8 ms | 16,8 ms | 0 de 442 |
+| Teléfono, modo scroll + dedo | 780×1688 | 60,0 | 16,7 ms | 16,8 ms | 16,8 ms | 0 de 442 |
+
+**Peso de la primera carga: 148,7 KB** (presupuesto: 1 500 KB): textura 138 KB, `relieve.js` 6,9 KB, HTML 3,6 KB. Sin fuentes web.
+En reposo: 0 cuadros dibujados (comprobado). Al cargar con CPU 4× lenta hay dos tareas largas de unos 60 y 100 ms (generar el ruido y compilar shaders); ninguna durante el uso.
+
+### Lo que estas medidas NO prueban
+
+- La emulación frena la CPU, **no la GPU**. La GPU de un teléfono de gama media es mucho más débil que la de esta Mac. El trabajo por píxel
+  es bajo (unas 11 lecturas de textura, 1,3 megapíxeles con el tope de DPR 2), pero hay que medirlo en un teléfono de verdad.
+- No se probó en Safari ni en Firefox, ni en iOS.
+- El modo inclinación no se pudo probar: necesita un teléfono real, y en iPhone además HTTPS y un permiso.
+- En teléfonos el scroll lo mueve el sistema y el lienzo se entera un cuadro después: el relieve puede ir un cuadro atrasado respecto al texto.
+  No se nota mientras el relieve no tenga que calzar con un elemento HTML; si un día tiene que calzar, hay que resolverlo.
+
+## Archivos
+
+- `index.html` — página de prueba. `relieve.js` — el motor.
+- `herramientas/provisional.mjs` — genera el arabesco provisional → `fuente/provisional_altura16.png`.
+- `herramientas/hornear.mjs` — mapa de altura → textura del motor. `herramientas/servidor.mjs` — servidor local. `herramientas/medir.mjs` — mediciones.
+- `capturas/` — capturas y datos de la medición.
