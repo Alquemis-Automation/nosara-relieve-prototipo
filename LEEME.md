@@ -14,8 +14,8 @@
 3. Grabar más detalle y dar capas (qué pasa por encima de qué, hojas despegadas).
 4. Afinar cómo reacciona al cursor.
 
-Cada panel son dos archivos: la malla (`.malla`, ~600 KB, ~105 mil triángulos: volumen, sombra y paralaje) y una
-textura de detalle (`.webp`, ~800 KB, 1080×4080: normal por píxel y oclusión). La página cubre toda la pared con
+Cada panel son dos archivos: la malla (`.malla`, ~820 KB, ~145 mil triángulos: volumen, sombra y paralaje) y una
+textura de detalle (`.webp`, ~1,2 MB, gris, tres columnas de 1080×4080: normal x, normal y, oclusión). La página cubre toda la pared con
 columnas de paneles (3 en escritorio, 1 en teléfono), alternados, espejados y desfasados; cada archivo se
 descarga cuando su panel está por entrar en pantalla.
 

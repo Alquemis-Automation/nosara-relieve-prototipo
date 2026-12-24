@@ -18,7 +18,8 @@ vec3 yeso(vec3 N, vec2 pag, float oclusion, float sombra){
   vec3 base = uBase*(1. + (n0.g-.5)*.06 + (n1.g-.5)*.02 + (n2.r-.5)*.015);
   // Yeso mate: la pared plana vale 1; lo que mira a la luz apenas aclara, lo que le da la espalda cae a la sombra.
   float claro = 1. - exp(-max(luz-1., 0.)*1.6);
-  vec3 col = mix(uSombra, base, smoothstep(-.25, 1., luz)*smoothstep(-.25, 1., luz)) ;
+  float tono = smoothstep(-.7, 1., luz); tono = .16 + .84*tono*tono*(3. - 2.*tono)/1.;       // sombras suaves, nunca negras: yeso, no tinta
+  vec3 col = mix(uSombra, base, clamp(tono/.9999, 0., 1.));
   col = mix(col, uBrillo, claro*.5);
   return col + (n2.b-.5)/255.;
 }`;
@@ -99,9 +100,10 @@ in vec3 vN; in vec2 vPag, vUv; in float vAo, vSube, vMarca, vAlto, vF; out vec4 
 void main(){
   vec3 N = normalize(vN); float ao = vAo;
   if (uConDetalle > .5) {                                     // detalle por píxel: normal y oclusión de la textura
-    vec4 t = texture(uDetalle, vUv); vec2 n = t.rg*2. - 1.;
+    float u = clamp(vUv.x, .003, .997)/3.;                     // tres columnas: normal x, normal y, oclusión
+    vec2 n = vec2(texture(uDetalle, vec2(u, vUv.y)).r, texture(uDetalle, vec2(u + 1./3., vUv.y)).r)*2. - 1.; float tao = texture(uDetalle, vec2(u + 2./3., vUv.y)).r;
     n = vec2(n.x*uRot.x - n.y*uRot.y, n.x*uRot.y + n.y*uRot.x); n.x *= uRot.z;
-    N = normalize(vec3(n*vF, mix(1., sqrt(max(1. - dot(n, n), .03)), vF))); ao = mix(1., t.b, vSube);
+    N = normalize(vec3(n*vF, mix(1., sqrt(max(1. - dot(n, n), .03)), vF))); ao = mix(1., tao, vSube);
   }
   if (N.z < 0.) N = -N;
   // Papel rayado: trazos finos mientras la pieza está aplastada; se borran solos.

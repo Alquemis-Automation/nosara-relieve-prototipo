@@ -2,7 +2,7 @@
 // Rellena las formas cerradas, les da un perfil abombado, graba las líneas interiores (venas) como surcos y saca:
 //   <salida>.pos/.nor/.ao/.idx/.json  → malla (la comprime empacar.mjs): da el volumen, la sombra y el paralaje
 //   <textura.webp>                    → detalle por píxel: normal (rojo, verde) y oclusión (azul)
-// Uso: node herramientas/dibujo_a_malla.mjs <dibujo.png> <salida_sin_extension> <textura.webp> [--paso=4] [--alto=0.013] [--radio=9] [--altoTextura=4080] [--vista=archivo.png]
+// Uso: node herramientas/dibujo_a_malla.mjs <dibujo.png> <salida_sin_extension> <textura.webp> [--paso=3] [--alto=0.013] [--radio=9] [--altoTextura=4080] [--vista=archivo.png]
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const args = process.argv.slice(2), pos0 = args.filter(a => !a.startsWith('--'));
 const op = (n, d) => { const a = args.find(a => a.startsWith('--' + n + '=')); return a ? a.split('=')[1] : d; };
@@ -17,7 +17,7 @@ const MARGEN = 8; bx0 = Math.max(0, bx0 - MARGEN); bx1 = Math.min(W0 - 1, bx1 + 
 const cw = (bx1 - bx0 + 1) & ~1, chh = (by1 - by0 + 1) & ~1, E = Math.min(2, ALTO_TEX / chh);
 const W = Math.round(cw * E / 2) * 2, H = Math.round(chh * E / 2) * 2, N = W * H;
 const gris = ff(['-i', entrada, '-vf', `crop=${cw}:${chh}:${bx0}:${by0},scale=${W}:${H}:flags=lanczos`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
-const R = +op('radio', 9) * E, PASO = Math.max(2, Math.round(+op('paso', 4) * E));
+const R = +op('radio', 9) * E, PASO = Math.max(2, Math.round(+op('paso', 3) * E));
 
 // 1) Líneas y relleno: lo que el fondo no alcanza desde los lados es ornamento.
 const linea = new Uint8Array(N); for (let i = 0; i < N; i++) linea[i] = gris[i] < UMBRAL ? 1 : 0;
@@ -49,32 +49,38 @@ const caja = (src, r) => { const t = new Float32Array(N), o = new Float32Array(N
   for (let y = 0; y < H; y++) { let s = 0; for (let x = -r; x <= r; x++) s += src[y * W + Math.min(W - 1, Math.max(0, x))]; for (let x = 0; x < W; x++) { t[y * W + x] = s / k; s += src[y * W + Math.min(W - 1, x + r + 1)] - src[y * W + Math.max(0, x - r)]; } }
   for (let x = 0; x < W; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(H - 1, Math.max(0, y)) * W + x]; for (let y = 0; y < H; y++) { o[y * W + x] = s / k; s += t[Math.min(H - 1, y + r + 1) * W + x] - t[Math.max(0, y - r) * W + x]; } }
   return o; };
+// Curvas finas: se suaviza la distancia con signo y se vuelve a trazar el contorno. Quita el temblor del trazo
+// y los dientes del píxel sin engordar ni adelgazar las formas.
+{ const rb = Math.max(1, Math.round(+op('suave', 1.4) * E)); let sd = new Float32Array(N);
+  for (let i = 0; i < N; i++) sd[i] = fuera[i] ? -(dF[i] - .5) : dD[i] - .5;
+  sd = caja(caja(caja(sd, rb), rb), rb);
+  for (let i = 0; i < N; i++) { fuera[i] = sd[i] <= 0 ? 1 : 0; dD[i] = Math.max(0, sd[i]); dF[i] = Math.max(0, -sd[i]); } }
 let surco = new Float32Array(N), h = new Float32Array(N);
 for (let i = 0; i < N; i++) { const d = dD[i]; if (d <= 0) continue;
-  const p = d >= R ? 1 : Math.sqrt(1 - (1 - d / R) * (1 - d / R)), gordo = Math.min(1, d / (40 * E));
+  const p = d >= R ? 1 : Math.pow(Math.sin(d / R * Math.PI / 2), 0.8), gordo = Math.min(1, d / (40 * E));
   h[i] = p * (0.5 + 0.5 * Math.sqrt(gordo)); if (linea[i] && d > 4 * E) surco[i] = 1; }
-const rs = Math.max(1, Math.round(E)); surco = caja(caja(surco, rs), rs);
-for (let i = 0; i < N; i++) h[i] *= 1 - 0.45 * Math.min(1, surco[i] * 1.7);
-h = caja(caja(h, 1), 1);
+const rs = Math.max(1, Math.round(1.6 * E)); surco = caja(caja(caja(surco, rs), rs), rs);
+for (let i = 0; i < N; i++) h[i] *= 1 - 0.5 * Math.min(1, surco[i] * 2.4);
+h = caja(caja(caja(h, 1), 1), 1);
 for (let i = 0; i < N; i++) if (fuera[i]) h[i] = 0;
 const hb = caja(caja(h, Math.round(9 * E)), Math.round(9 * E));
 const S = ALTO * H;   // altura máxima en píxeles
 const oclu = (i) => 1 - 0.75 * Math.max(0, Math.min(1, (hb[i] - h[i]) * 2.2));
 
-// 4) Textura de detalle: normal por píxel (rojo, verde) y oclusión (azul).
-if (texSalida) { const rgb = Buffer.alloc(N * 3);
+// 4) Textura de detalle en gris, tres columnas lado a lado: normal x, normal y, oclusión.
+if (texSalida) { const W3 = W * 3, g = Buffer.alloc(W3 * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, xa = Math.max(0, x - 1), xb = Math.min(W - 1, x + 1), ya = Math.max(0, y - 1), yb = Math.min(H - 1, y + 1);
-    const dx = (h[y * W + xb] - h[y * W + xa]) / (xb - xa) * S, dy = (h[yb * W + x] - h[ya * W + x]) / (yb - ya) * S, l = Math.hypot(dx, dy, 1);
-    rgb[i * 3] = Math.round((-dx / l * .5 + .5) * 255); rgb[i * 3 + 1] = Math.round((-dy / l * .5 + .5) * 255); rgb[i * 3 + 2] = Math.round(oclu(i) * 255); }
-  const tmp = texSalida + '.tmp.png'; ff(['-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-i', '-', tmp], { input: rgb });
-  execFileSync('cwebp', ['-quiet', '-q', op('q', '90'), '-m', '6', '-sharp_yuv', tmp, '-o', texSalida]); fs.unlinkSync(tmp); }
+    const dx = (h[y * W + xb] - h[y * W + xa]) / (xb - xa) * S, dy = (h[yb * W + x] - h[ya * W + x]) / (yb - ya) * S, l = Math.hypot(dx, dy, 1), o = y * W3 + x;
+    g[o] = Math.round((-dx / l * .5 + .5) * 255); g[o + W] = Math.round((-dy / l * .5 + .5) * 255); g[o + 2 * W] = Math.round(oclu(i) * 255); }
+  const tmp = texSalida + '.tmp.png'; ff(['-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${W3}x${H}`, '-i', '-', tmp], { input: g });
+  execFileSync('cwebp', ['-quiet', '-q', op('q', '93'), '-m', '6', tmp, '-o', texSalida]); fs.unlinkSync(tmp); }
 
 // 5) Malla: rejilla recortada a las formas, con el borde corrido hasta el contorno.
 const gw = Math.floor((W - 1) / PASO) + 1, gh = Math.floor((H - 1) / PASO) + 1, idv = new Int32Array(gw * gh).fill(-1);
 const pos = [], nor = [], ao = [], idx = [];
 const vert = (gx, gy) => { const g = gy * gw + gx; if (idv[g] >= 0) return idv[g]; const x = gx * PASO, y = gy * PASO, i = y * W + x; let fx = x, fy = y;
-  if (fuera[i] && dF[i] > 0.5) { const ex = dF[y * W + Math.min(W - 1, x + 1)] - dF[y * W + Math.max(0, x - 1)], ey = dF[Math.min(H - 1, y + 1) * W + x] - dF[Math.max(0, y - 1) * W + x], el = Math.hypot(ex, ey) || 1;
-    fx = x - ex / el * (dF[i] - 0.5); fy = y - ey / el * (dF[i] - 0.5); }
+  if (fuera[i] && dF[i] > 0) { const ex = dF[y * W + Math.min(W - 1, x + 1)] - dF[y * W + Math.max(0, x - 1)], ey = dF[Math.min(H - 1, y + 1) * W + x] - dF[Math.max(0, y - 1) * W + x], el = Math.hypot(ex, ey) || 1;
+    fx = x - ex / el * dF[i]; fy = y - ey / el * dF[i]; }
   const xa = Math.max(0, x - 2), xb = Math.min(W - 1, x + 2), ya = Math.max(0, y - 2), yb = Math.min(H - 1, y + 2);
   const dx = (h[y * W + xb] - h[y * W + xa]) / (xb - xa) * S, dy = (h[yb * W + x] - h[ya * W + x]) / (yb - ya) * S, l = Math.hypot(dx, dy, 1);
   pos.push((fx - W / 2) / H, -(fy - H / 2) / H, h[i] * ALTO); nor.push(-dx / l, dy / l, 1 / l); ao.push(oclu(i)); return idv[g] = pos.length / 3 - 1; };
