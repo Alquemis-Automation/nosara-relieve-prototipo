@@ -89,10 +89,13 @@
   const q = new URLSearchParams(location.search);
   const r = crearRelieve(document.getElementById('pared'), {
     sinWebgl: q.has('sinwebgl'), quieto: q.has('quieto'), permitirSoftware: q.has('software'), suavizado: q.get('aa') !== '0', adaptar: !q.has('fijo'), sinPiezas: q.has('sinpiezas'), sinSombra: q.has('sinsombra'),
-    // Un solo arabesco continuo a todo lo largo de la página: los paneles A y D se alternan y empatan por el tallo central.
-    piezas: (w, h) => { const m = w < 700, tam = m ? w * 2.6 : Math.min(1500, w * 1.02), x = w * (m ? .5 : .73);
-      const largo = Math.max(document.documentElement.scrollHeight, h * 5), n = Math.ceil(largo / tam);
-      return Array.from({ length: n }, (_, i) => ({ malla: i % 2 ? 'assets/arabesco_d.malla' : 'assets/arabesco_a.malla', x, y: tam * (i + .5), tam, espejo: i % 4 > 1 })); },
+    // El arabesco cubre toda la pared, detrás de todo: columnas de paneles A y D, alternadas, espejadas y desfasadas.
+    piezas: (w, h) => { const cols = w < 700 ? 1 : w < 1200 ? 2 : 3, ancho = w / cols, tam = ancho / 0.262;
+      const largo = Math.max(document.documentElement.scrollHeight, h * 5), lista = [];
+      for (let c = 0; c < cols; c++) { const des = c % 2 ? -tam / 2 : 0, n = Math.ceil((largo - des) / tam);
+        for (let i = 0; i < n; i++) { const k = (i + c) % 2 ? 'd' : 'a';
+          lista.push({ malla: `assets/arabesco_${k}.malla`, textura: `assets/arabesco_${k}.webp`, x: ancho * (c + .5), y: des + tam * (i + .5), tam, espejo: (i + c * 3) % 4 > 1 }); } }
+      return lista; },
     ...(q.get('modo') ? { modo: q.get('modo') } : {}), ...(q.get('dpr') ? { dprMax: +q.get('dpr') } : {}),
   });
   window.relieve = r;

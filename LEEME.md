@@ -14,14 +14,22 @@
 3. Grabar más detalle y dar capas (qué pasa por encima de qué, hojas despegadas).
 4. Afinar cómo reacciona al cursor.
 
-La página monta los paneles uno debajo del otro como un solo arabesco continuo; cada malla (~1 MB, ~185 mil
-triángulos) se descarga cuando está por entrar en pantalla.
+Cada panel son dos archivos: la malla (`.malla`, ~600 KB, ~105 mil triángulos: volumen, sombra y paralaje) y una
+textura de detalle (`.webp`, ~800 KB, 1080×4080: normal por píxel y oclusión). La página cubre toda la pared con
+columnas de paneles (3 en escritorio, 1 en teléfono), alternados, espejados y desfasados; cada archivo se
+descarga cuando su panel está por entrar en pantalla.
+
+```
+node herramientas/dibujo_a_malla.mjs dibujo/x.png /tmp/x assets/x.webp
+MODULOS=/ruta/a/node_modules node herramientas/empacar.mjs /tmp/x assets/x.malla
+```
 
 ### Para montar el motor en otra página
 
 Archivos: `relieve3d.js`, `vendor/meshopt_decoder.module.js` y las mallas de `assets/`. El módulo exporta
 `crearRelieve(canvas, opciones)`; `opciones.piezas` es una lista (o una función `(ancho, alto) => lista`) de
-`{ malla, x, y, tam, rot, espejo }` en píxeles de página, donde `tam` es el alto del panel. Devuelve
+`{ malla, textura, x, y, tam, rot, espejo }` en píxeles de página, donde `tam` es el alto del panel y `textura`
+es opcional. Devuelve
 `{ parametros, ajustar(), quieto(), estadisticas(), costoPorCuadro() }`, o `null` si no hay WebGL 2.
 
 ## Qué cambió y por qué

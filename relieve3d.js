@@ -58,8 +58,8 @@ precision highp float;
 in vec4 aPos; in vec3 aNor;
 ${COMUN}
 uniform sampler2D uMask;
-uniform vec2 uCentro; uniform float uTam, uZmax, uTodo, uPersp; uniform vec4 uRot; uniform vec2 uInclina; uniform int uModo;
-out vec3 vN; out vec2 vPag; out float vAo, vSube, vMarca, vAlto;
+uniform vec2 uCentro; uniform float uTam, uZmax, uTodo, uPersp; uniform vec4 uRot; uniform vec2 uInclina; uniform int uModo; uniform float uAncho;
+out vec3 vN; out vec2 vPag, vUv; out float vAo, vSube, vMarca, vAlto, vF;
 void main(){
   vec2 l = vec2(aPos.x, -aPos.y)*.5;                          // local, y hacia abajo
   l = vec2(l.x*uRot.x - l.y*uRot.y, l.x*uRot.y + l.y*uRot.x); l.x *= uRot.z;
@@ -78,7 +78,7 @@ void main(){
   vec3 n = vec3(aNor.x, -aNor.y, aNor.z);
   n.xy = vec2(n.x*uRot.x - n.y*uRot.y, n.x*uRot.y + n.y*uRot.x); n.x *= uRot.z;
   float f = mix(.36*marca, 1., sube);                          // cuánta forma se deja ver en la luz
-  vN = vec3(n.xy*f, mix(1., n.z, f));
+  vN = vec3(n.xy*f, mix(1., n.z, f)); vF = f; vUv = vec2(aPos.x*.5/uAncho + .5, .5 - aPos.y*.5);
   vPag = pag; vAo = mix(1., aPos.w, sube); vSube = sube; vMarca = marca*(1.-sube); vAlto = alto;
   vec2 fuga = (px - uRes*.5)/uRes.x*uPersp + uInclina;        // perspectiva suave: lo alto se abre hacia afuera
   if (uModo == 1) px -= uLuz.xy/uLuz.z*min(alto, 400.)*.55;   // sombra sobre la pared
@@ -94,9 +94,16 @@ const FRAG_PIEZA = `#version 300 es
 precision highp float;
 ${COMUN}
 uniform sampler2D uSombraTex; uniform vec2 uTexel;
-in vec3 vN; in vec2 vPag; in float vAo, vSube, vMarca, vAlto; out vec4 o;
+uniform sampler2D uDetalle; uniform float uConDetalle; uniform vec4 uRot;
+in vec3 vN; in vec2 vPag, vUv; in float vAo, vSube, vMarca, vAlto, vF; out vec4 o;
 void main(){
-  vec3 N = normalize(vN); if (N.z < 0.) N = -N;            // el envés de una hoja también recibe luz
+  vec3 N = normalize(vN); float ao = vAo;
+  if (uConDetalle > .5) {                                     // detalle por píxel: normal y oclusión de la textura
+    vec4 t = texture(uDetalle, vUv); vec2 n = t.rg*2. - 1.;
+    n = vec2(n.x*uRot.x - n.y*uRot.y, n.x*uRot.y + n.y*uRot.x); n.x *= uRot.z;
+    N = normalize(vec3(n*vF, mix(1., sqrt(max(1. - dot(n, n), .03)), vF))); ao = mix(1., t.b, vSube);
+  }
+  if (N.z < 0.) N = -N;
   // Papel rayado: trazos finos mientras la pieza está aplastada; se borran solos.
   vec2 r = vec2(vPag.x*.82 + vPag.y*.57, -vPag.x*.57 + vPag.y*.82);
   float raya = texture(uRuido, r*vec2(1./7., 1./190.)).b + texture(uRuido, r*vec2(1./230., 1./11.)+.3).a - 1.;
@@ -105,7 +112,7 @@ void main(){
   vec2 px = vPag - vec2(0., uScroll); vec2 q = px - uLuz.xy/uLuz.z*min(vAlto, 400.)*.55;
   vec2 uv = vec2(q.x/uRes.x, 1.-q.y/uRes.y); float s = 0.;
   for (int i = 0; i < 4; i++) { vec2 d = vec2(float(i%2)-.5, float(i/2)-.5)*uTexel*2.2; s += smoothstep(.015, .12, texture(uSombraTex, uv+d).r - vAlto/400.); }
-  o = vec4(yeso(N, vPag, vAo, s*.25*vSube), 1.);
+  o = vec4(yeso(N, vPag, ao, s*.10*vSube), 1.);
 }`;
 
 const POR_DEFECTO = {
@@ -155,7 +162,7 @@ export function crearRelieve(canvas, opciones = {}) {
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     texRuido = tex(gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, ruido()); gl.generateMipmap(gl.TEXTURE_2D);
-    mw = 0; medir(true);
+    texturas.clear(); mw = 0; medir(true);
     for (const [url, m] of mallas) if (m.datos) subirMalla(url, m.datos);
   }
   function subirMalla(url, d) {
@@ -165,9 +172,19 @@ export function crearRelieve(canvas, opciones = {}) {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 12, 8);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.ib, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    mallas.set(url, { vao, n: d.cab.i, zmax: d.cab.zmax, datos: d });
+    mallas.set(url, { vao, n: d.cab.i, zmax: d.cab.zmax, ancho: d.cab.ancho || 1, datos: d });
     despertar();
   }
+  const texturas = new Map();   // url → textura de detalle (o null mientras llega)
+  function cargarTextura(url) {
+    if (texturas.has(url)) return; texturas.set(url, null);
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => { if (perdido) return; const t = tex(gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+      texturas.set(url, t); bytesTexturas++; despertar(); };
+    im.src = url;
+  }
+  let bytesTexturas = 0;
   async function cargarMalla(url) {
     if (mallas.has(url)) return; mallas.set(url, {});
     const buf = await (await fetch(url)).arrayBuffer(); bytesMallas += buf.byteLength;
@@ -183,7 +200,7 @@ export function crearRelieve(canvas, opciones = {}) {
   const esTactil = !hayHover;
   function colocar() { piezas = typeof P.piezas === 'function' ? P.piezas(cw, ch) : P.piezas; pedirCercanas(scrollY); }
   // Cada malla se descarga cuando su pieza está a menos de pantalla y media: la primera carga solo trae lo que se ve.
-  function pedirCercanas(sy) { for (const z of piezas) if (z.y + z.tam > sy - ch && z.y - z.tam < sy + ch * 2.5) cargarMalla(z.malla); }
+  function pedirCercanas(sy) { for (const z of piezas) if (z.y + z.tam > sy - ch && z.y - z.tam < sy + ch * 2.5) { cargarMalla(z.malla); if (z.textura) cargarTextura(z.textura); } }
   function medir(forzar) {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     const dpr = Math.min(devicePixelRatio || 1, P.dprMax) * escala, bw = Math.round(w * dpr), bh = Math.round(h * dpr);
@@ -232,7 +249,8 @@ export function crearRelieve(canvas, opciones = {}) {
       const m = mallas.get(z.malla); if (!m || !m.vao) continue;
       if (z.y + z.tam < sy - 300 || z.y - z.tam > sy + ch + 300) continue;       // fuera de pantalla
       const r = (z.rot || 0) * Math.PI / 180;
-      gl.uniform2f(u.uCentro, z.x, z.y); gl.uniform1f(u.uTam, z.tam); gl.uniform1f(u.uZmax, m.zmax);
+      gl.uniform2f(u.uCentro, z.x, z.y); gl.uniform1f(u.uTam, z.tam); gl.uniform1f(u.uZmax, m.zmax); gl.uniform1f(u.uAncho, m.ancho);
+      if (u.uDetalle) { const t = z.textura && texturas.get(z.textura); gl.uniform1f(u.uConDetalle, t ? 1 : 0); if (t) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u.uDetalle, 4); } }
       gl.uniform4f(u.uRot, Math.cos(r), Math.sin(r), z.espejo ? -1 : 1, 0);
       gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); n++;
     }
