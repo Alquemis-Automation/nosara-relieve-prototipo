@@ -193,3 +193,7 @@ En reposo: 0 cuadros dibujados (comprobado). Al cargar con CPU 4× lenta hay dos
 ## Piezas con relieve hundido (tallado hacia adentro)
 
 Si el modelo trae su propia losa en el plano de la pared, `preparar_blender.py` detecta el nivel de esa losa (la altura que más se repite) y lo guarda como `pared`; `empacar.mjs` lo pasa a la cabecera de la `.malla` como `zpared` y el motor mide la altura desde ahí: lo que queda por debajo se hunde y lo que queda por encima sobresale. Se puede forzar con `--pared=<altura>`. El preparador también subdivide las aristas largas (`--rejilla=0.02`) para que una losa plana se revele pareja bajo el cursor; eso sube el número de triángulos por encima del tope pedido.
+
+## Piezas con material propio (hilo dorado)
+
+Una pieza de la lista puede llevar `color` (y, si se quiere, `colorSombra`, `colorBrillo`, `metal` de 0 a 1): `{ malla, x, y, tam, color: '#c9a15a' }`. El color solo aparece conforme la pieza se revela; aplastada es yeso como todo lo demás. Para que una parte suelta calce sobre otra pieza, se prepara con el encuadre de la pieza base: `preparar_blender.py -- hilo.glb salida 20000 0.07 --frente=y --marco=<base>.json`, y se monta con los mismos `x`, `y` y `tam`.

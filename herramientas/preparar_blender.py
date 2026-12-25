@@ -50,6 +50,11 @@ if '--voltear' in opc: me.transform(Matrix.Rotation(math.radians(180), 4, 'Y'))
 mn, mx = caja(); ext = mx - mn
 lado = max(ext.x, ext.y)
 centro = (mn + mx) / 2
+# --marco=<otra.json>: usa el encuadre de otra pieza ya preparada (una parte suelta que va encima, como un hilo dorado).
+MARCO = val('marco', '')
+if MARCO:
+    mj = json.load(open(MARCO)); centro = Vector((mj['marco'][0], mj['marco'][1], 0)); mn.z = mj['marco'][2]; lado = mj['marco'][3]; ext.z = mj['marco'][4]
+marco = [centro.x, centro.y, mn.z, lado, ext.z]
 # Centrar en XY, apoyar en Z=0, escalar a lado 1, y comprimir la profundidad.
 me.transform(Matrix.Translation((-centro.x, -centro.y, -mn.z)))
 me.transform(Matrix.Diagonal((1 / lado, 1 / lado, PROF / max(ext.z, 1e-9), 1)))
@@ -82,6 +87,7 @@ import numpy as np
 planas = [(p.center.z, p.area) for p in alta.data.polygons if p.normal.z > 0.999]
 cuenta, bordes = np.histogram([z for z, a in planas], bins=240, range=(0, PROF), weights=[a for z, a in planas]) if planas else (np.zeros(240), np.linspace(0, PROF, 241))
 k = int(cuenta.argmax()); PARED = float((bordes[k] + bordes[k + 1]) / 2) if cuenta[k] > 0.2 * ext.x * ext.y / (lado * lado) and k > 2 else 0.0
+if MARCO: PARED = mj.get('pared', 0.0)
 if val('pared', '') != '': PARED = float(val('pared', 0))
 
 # Normales del modelo de alta sobre la malla reducida (el detalle fino queda en la luz).
@@ -130,5 +136,5 @@ open(salida + '.nor', 'wb').write(struct.pack('<%df' % len(nor), *nor))
 open(salida + '.ao', 'wb').write(struct.pack('<%df' % len(ao), *ao))
 open(salida + '.idx', 'wb').write(struct.pack('<%dI' % len(idx), *idx))
 mn, mx = caja()
-json.dump({'vertices': nv, 'triangulos': len(idx) // 3, 'carasOriginales': caras0, 'min': list(mn), 'max': list(mx), 'profundidad': PROF, 'pared': PARED, 'ao': ao_ok}, open(salida + '.json', 'w'))
+json.dump({'vertices': nv, 'triangulos': len(idx) // 3, 'carasOriginales': caras0, 'min': list(mn), 'max': list(mx), 'profundidad': PROF, 'pared': PARED, 'marco': marco, 'ao': ao_ok}, open(salida + '.json', 'w'))
 print('PARED', round(PARED, 5)); print('LISTO', nv, 'vértices', len(idx) // 3, 'triángulos; original', caras0, 'caras; AO', ao_ok)

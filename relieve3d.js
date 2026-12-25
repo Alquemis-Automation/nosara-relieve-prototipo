@@ -5,7 +5,8 @@ import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 
 const COMUN = `
 uniform vec2 uRes; uniform float uScroll;
-uniform vec3 uLuz, uBase, uSombra, uBrillo; uniform float uGrano;
+uniform vec3 uLuz, uBase, uSombra, uBrillo, uTBase, uTSombra, uTBrillo; uniform float uGrano, uMetal;
+float gT = 0.;                                              // cuánto del material propio de la pieza (oro) se ve: crece al revelarse
 uniform sampler2D uRuido;
 // El mismo yeso para la pared y para las piezas: aplastada, una pieza es indistinguible de la pared.
 vec3 yeso(vec3 N, vec2 pag, float oclusion, float sombra){
@@ -15,12 +16,12 @@ vec3 yeso(vec3 N, vec2 pag, float oclusion, float sombra){
   N = normalize(vec3(N.xy + grano*N.z, N.z));
   float luz = dot(N, uLuz)/uLuz.z;
   luz *= (1.-.42*sombra) * mix(.42, 1., oclusion);
-  vec3 base = uBase*(1. + (n0.g-.5)*.06 + (n1.g-.5)*.02 + (n2.r-.5)*.015);
+  vec3 base = mix(uBase, uTBase, gT)*(1. + (n0.g-.5)*.06 + (n1.g-.5)*.02 + (n2.r-.5)*.015);
   // Yeso mate: la pared plana vale 1; lo que mira a la luz apenas aclara, lo que le da la espalda cae a la sombra.
   float claro = 1. - exp(-max(luz-1., 0.)*1.6);
   float tono = smoothstep(-.7, 1., luz); tono = .16 + .84*tono*tono*(3. - 2.*tono)/1.;       // sombras suaves, nunca negras: yeso, no tinta
-  vec3 col = mix(uSombra, base, clamp(tono/.9999, 0., 1.));
-  col = mix(col, uBrillo, claro*.5);
+  vec3 col = mix(mix(uSombra, uTSombra, gT), base, clamp(tono/.9999, 0., 1.));
+  col = mix(col, mix(uBrillo, uTBrillo, gT), claro*(.5 + .4*uMetal*gT));
   return col + (n2.b-.5)/255.;
 }`;
 
@@ -115,6 +116,7 @@ void main(){
   vec2 px = vPag - vec2(0., uScroll); vec2 q = px - uLuz.xy/uLuz.z*min(vAlto, 400.)*.55;
   vec2 uv = vec2(q.x/uRes.x, 1.-q.y/uRes.y); float s = 0.;
   for (int i = 0; i < 4; i++) { vec2 d = vec2(float(i%2)-.5, float(i/2)-.5)*uTexel*2.2; s += smoothstep(.015, .12, texture(uSombraTex, uv+d).r - vAlto/400.); }
+  gT = uMetal > 0. ? smoothstep(.1, .8, vF) : 0.;
   o = vec4(yeso(N, vPag, ao, s*.10*vSube), 1.);
 }`;
 
@@ -122,7 +124,7 @@ const POR_DEFECTO = {
   colorBase: '#e9e4db', colorSombra: '#6f675e', colorBrillo: '#ffffff',
   luzAngulo: 222, luzAltura: 0.5, grano: 1,
   radio: 0, duracion: 3.6, dprMax: 2, perspectiva: 0.55, modo: 'auto',
-  piezas: [],               // [{ malla: 'url', x, y, tam, rot, espejo }] en px de página; o una función (ancho, alto) => [...]
+  piezas: [],               // [{ malla: 'url', textura?, x, y, tam, rot, espejo, color? }] en px de página; o una función (ancho, alto) => [...]
 };
 const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 
@@ -254,6 +256,9 @@ export function crearRelieve(canvas, opciones = {}) {
       const r = (z.rot || 0) * Math.PI / 180;
       gl.uniform2f(u.uCentro, z.x, z.y); gl.uniform1f(u.uTam, z.tam); gl.uniform1f(u.uZmax, m.zmax); gl.uniform1f(u.uAncho, m.ancho); gl.uniform1f(u.uZ0, m.z0);
       if (u.uDetalle) { const t = z.textura && texturas.get(z.textura); gl.uniform1f(u.uConDetalle, t ? 1 : 0); if (t) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u.uDetalle, 4); } }
+      // Material propio de la pieza (un hilo dorado sobre el yeso): { color, colorSombra, colorBrillo, metal }
+      gl.uniform1f(u.uMetal, z.color ? (z.metal ?? 1) : 0); {
+        if (z.color) { gl.uniform3fv(u.uTBase, hex(z.color)); gl.uniform3fv(u.uTSombra, hex(z.colorSombra || '#7a5524')); gl.uniform3fv(u.uTBrillo, hex(z.colorBrillo || '#fff3cf')); } }
       gl.uniform4f(u.uRot, Math.cos(r), Math.sin(r), z.espejo ? -1 : 1, 0);
       gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); n++;
     }
