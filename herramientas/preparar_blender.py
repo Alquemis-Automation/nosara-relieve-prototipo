@@ -69,7 +69,7 @@ if tri0 > TRIS:
     d = ob.modifiers.new('dec', 'DECIMATE'); d.ratio = TRIS / tri0
     bpy.ops.object.modifier_apply(modifier='dec')
 # Sin triángulos largos: el motor decide la etapa de cada vértice, así que una losa plana necesita rejilla pareja.
-LARGO = float(val('rejilla', 0.014))
+LARGO = float(val('rejilla', 0.02))
 for _ in range(6):
     bm = bmesh.new(); bm.from_mesh(me); largas = [e for e in bm.edges if e.calc_length() > LARGO]
     if not largas: bm.free(); break
@@ -78,8 +78,10 @@ for p in me.polygons: p.use_smooth = True
 
 # Nivel de la pared: si la pieza trae su propia losa (relieve hundido), es la altura que más se repite.
 import numpy as np
-zs = np.array([v.co.z for v in alta.data.vertices]); cuenta, bordes = np.histogram(zs, bins=240, range=(0, PROF))
-k = int(cuenta.argmax()); PARED = float((bordes[k] + bordes[k + 1]) / 2) if cuenta[k] > 0.12 * len(zs) and k > 2 else 0.0
+# Se mide por área de caras planas, no por número de vértices: la losa puede venir en pocas caras grandes.
+planas = [(p.center.z, p.area) for p in alta.data.polygons if p.normal.z > 0.999]
+cuenta, bordes = np.histogram([z for z, a in planas], bins=240, range=(0, PROF), weights=[a for z, a in planas]) if planas else (np.zeros(240), np.linspace(0, PROF, 241))
+k = int(cuenta.argmax()); PARED = float((bordes[k] + bordes[k + 1]) / 2) if cuenta[k] > 0.2 * ext.x * ext.y / (lado * lado) and k > 2 else 0.0
 if val('pared', '') != '': PARED = float(val('pared', 0))
 
 # Normales del modelo de alta sobre la malla reducida (el detalle fino queda en la luz).
