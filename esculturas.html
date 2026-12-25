@@ -91,7 +91,7 @@
     sinWebgl: q.has('sinwebgl'), quieto: q.has('quieto'), permitirSoftware: q.has('software'), suavizado: q.get('aa') !== '0', adaptar: !q.has('fijo'), sinPiezas: q.has('sinpiezas'), sinSombra: q.has('sinsombra'),
     // Página de prueba: las cuatro esculturas de la sesión de modelos, una por sección.
     piezas: (w, h) => { const m = w < 700, t = m ? w * .95 : Math.min(760, w * .5), x = (k) => m ? w * .5 : w * (k % 2 ? .3 : .7);
-      return ['mariola_perfil', 'potes', 'entrada_nido', 'bellisima'].map((n, k) => ({ malla: `assets/esc_${n}.malla`, x: x(k), y: h * (.5 + k * 1.05), tam: t })); },
+      return ['mariola_perfil', 'potes', 'entrada_nido', 'bellisima', 'friso_potes'].map((n, k) => ({ malla: `assets/esc_${n}.malla`, x: x(k), y: h * (.5 + k * 1.05), tam: t })); },
     ...(q.get('modo') ? { modo: q.get('modo') } : {}), ...(q.get('dpr') ? { dprMax: +q.get('dpr') } : {}),
   });
   window.relieve = r;

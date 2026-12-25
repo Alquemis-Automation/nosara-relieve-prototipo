@@ -59,7 +59,7 @@ precision highp float;
 in vec4 aPos; in vec3 aNor;
 ${COMUN}
 uniform sampler2D uMask;
-uniform vec2 uCentro; uniform float uTam, uZmax, uTodo, uPersp; uniform vec4 uRot; uniform vec2 uInclina; uniform int uModo; uniform float uAncho;
+uniform vec2 uCentro; uniform float uTam, uZmax, uTodo, uPersp; uniform vec4 uRot; uniform vec2 uInclina; uniform int uModo; uniform float uAncho, uZ0;
 out vec3 vN; out vec2 vPag, vUv; out float vAo, vSube, vMarca, vAlto, vF;
 void main(){
   vec2 l = vec2(aPos.x, -aPos.y)*.5;                          // local, y hacia abajo
@@ -73,8 +73,9 @@ void main(){
   float e2 = e;
   float sube = smoothstep(.40, 1., e2); sube = sube*sube*(3.-2.*sube);
   float marca = smoothstep(.02, .30, e2);                     // papel marcado: aparece antes de levantarse
-  float capas = mix(1., sube, aPos.z*.6);                     // lo más alto se levanta de último (sin cruzarse con lo de abajo)
-  float zr = aPos.z*(sube*capas + .004);
+  float zz = aPos.z - uZ0;                                    // altura sobre la pared; negativa = tallado hacia adentro
+  float capas = mix(1., sube, max(zz, 0.)*.6);                     // lo más alto se levanta de último (sin cruzarse con lo de abajo)
+  float zr = zz*(sube*capas + .004);
   float alto = zr*uZmax*uTam;                                 // altura en px
   vec3 n = vec3(aNor.x, -aNor.y, aNor.z);
   n.xy = vec2(n.x*uRot.x - n.y*uRot.y, n.x*uRot.y + n.y*uRot.x); n.x *= uRot.z;
@@ -174,7 +175,7 @@ export function crearRelieve(canvas, opciones = {}) {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 12, 8);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.ib, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    mallas.set(url, { vao, n: d.cab.i, zmax: d.cab.zmax, ancho: d.cab.ancho || 1, datos: d });
+    mallas.set(url, { vao, n: d.cab.i, zmax: d.cab.zmax, ancho: d.cab.ancho || 1, z0: d.cab.zpared || 0, datos: d });
     despertar();
   }
   const texturas = new Map();   // url → textura de detalle (o null mientras llega)
@@ -251,7 +252,7 @@ export function crearRelieve(canvas, opciones = {}) {
       const m = mallas.get(z.malla); if (!m || !m.vao) continue;
       if (z.y + z.tam < sy - 300 || z.y - z.tam > sy + ch + 300) continue;       // fuera de pantalla
       const r = (z.rot || 0) * Math.PI / 180;
-      gl.uniform2f(u.uCentro, z.x, z.y); gl.uniform1f(u.uTam, z.tam); gl.uniform1f(u.uZmax, m.zmax); gl.uniform1f(u.uAncho, m.ancho);
+      gl.uniform2f(u.uCentro, z.x, z.y); gl.uniform1f(u.uTam, z.tam); gl.uniform1f(u.uZmax, m.zmax); gl.uniform1f(u.uAncho, m.ancho); gl.uniform1f(u.uZ0, m.z0);
       if (u.uDetalle) { const t = z.textura && texturas.get(z.textura); gl.uniform1f(u.uConDetalle, t ? 1 : 0); if (t) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u.uDetalle, 4); } }
       gl.uniform4f(u.uRot, Math.cos(r), Math.sin(r), z.espejo ? -1 : 1, 0);
       gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); n++;

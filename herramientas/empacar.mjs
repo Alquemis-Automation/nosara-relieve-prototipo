@@ -23,7 +23,7 @@ const [remap, unicos] = MeshoptEncoder.reorderMesh(idx, true, true);
 const vb2 = new Uint8Array(unicos * STRIDE);
 for (let i = 0; i < n; i++) if (remap[i] !== 0xffffffff) vb2.set(vb.subarray(i * STRIDE, i * STRIDE + STRIDE), remap[i] * STRIDE);
 const ev = MeshoptEncoder.encodeVertexBuffer(vb2, unicos, STRIDE), ei = MeshoptEncoder.encodeIndexBuffer(new Uint8Array(idx.buffer), idx.length, 4);
-const cab = Buffer.from(JSON.stringify({ v: unicos, i: idx.length, stride: STRIDE, zmax, ancho: meta.ancho || 1, bv: ev.length, bi: ei.length }));
+const cab = Buffer.from(JSON.stringify({ v: unicos, i: idx.length, stride: STRIDE, zmax, ancho: meta.ancho || 1, zpared: (meta.pared || 0) / zmax, bv: ev.length, bi: ei.length }));
 const len = Buffer.alloc(4); len.writeUInt32LE(cab.length);
 fs.writeFileSync(salida, Buffer.concat([len, cab, ev, ei]));
 console.log(path.basename(salida), unicos, 'vértices', idx.length / 3, 'triángulos →', (fs.statSync(salida).size / 1024).toFixed(0), 'KB');

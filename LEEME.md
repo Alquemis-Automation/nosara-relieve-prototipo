@@ -189,3 +189,7 @@ En reposo: 0 cuadros dibujados (comprobado). Al cargar con CPU 4× lenta hay dos
 - `herramientas/provisional.mjs` — genera el arabesco provisional → `fuente/provisional_altura16.png`.
 - `herramientas/hornear.mjs` — mapa de altura → textura del motor. `herramientas/servidor.mjs` — servidor local. `herramientas/medir.mjs` — mediciones.
 - `capturas/` — capturas y datos de la medición.
+
+## Piezas con relieve hundido (tallado hacia adentro)
+
+Si el modelo trae su propia losa en el plano de la pared, `preparar_blender.py` detecta el nivel de esa losa (la altura que más se repite) y lo guarda como `pared`; `empacar.mjs` lo pasa a la cabecera de la `.malla` como `zpared` y el motor mide la altura desde ahí: lo que queda por debajo se hunde y lo que queda por encima sobresale. Se puede forzar con `--pared=<altura>`. El preparador también subdivide las aristas largas (`--rejilla=0.014`) para que una losa plana se revele pareja bajo el cursor; eso sube el número de triángulos por encima del tope pedido.

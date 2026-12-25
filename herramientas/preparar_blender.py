@@ -68,7 +68,19 @@ tri0 = len(me.polygons)
 if tri0 > TRIS:
     d = ob.modifiers.new('dec', 'DECIMATE'); d.ratio = TRIS / tri0
     bpy.ops.object.modifier_apply(modifier='dec')
+# Sin triángulos largos: el motor decide la etapa de cada vértice, así que una losa plana necesita rejilla pareja.
+LARGO = float(val('rejilla', 0.014))
+for _ in range(6):
+    bm = bmesh.new(); bm.from_mesh(me); largas = [e for e in bm.edges if e.calc_length() > LARGO]
+    if not largas: bm.free(); break
+    bmesh.ops.subdivide_edges(bm, edges=largas, cuts=1); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free(); me.update()
 for p in me.polygons: p.use_smooth = True
+
+# Nivel de la pared: si la pieza trae su propia losa (relieve hundido), es la altura que más se repite.
+import numpy as np
+zs = np.array([v.co.z for v in alta.data.vertices]); cuenta, bordes = np.histogram(zs, bins=240, range=(0, PROF))
+k = int(cuenta.argmax()); PARED = float((bordes[k] + bordes[k + 1]) / 2) if cuenta[k] > 0.12 * len(zs) and k > 2 else 0.0
+if val('pared', '') != '': PARED = float(val('pared', 0))
 
 # Normales del modelo de alta sobre la malla reducida (el detalle fino queda en la luz).
 dt = ob.modifiers.new('nor', 'DATA_TRANSFER'); dt.object = alta
@@ -116,5 +128,5 @@ open(salida + '.nor', 'wb').write(struct.pack('<%df' % len(nor), *nor))
 open(salida + '.ao', 'wb').write(struct.pack('<%df' % len(ao), *ao))
 open(salida + '.idx', 'wb').write(struct.pack('<%dI' % len(idx), *idx))
 mn, mx = caja()
-json.dump({'vertices': nv, 'triangulos': len(idx) // 3, 'carasOriginales': caras0, 'min': list(mn), 'max': list(mx), 'profundidad': PROF, 'ao': ao_ok}, open(salida + '.json', 'w'))
-print('LISTO', nv, 'vértices', len(idx) // 3, 'triángulos; original', caras0, 'caras; AO', ao_ok)
+json.dump({'vertices': nv, 'triangulos': len(idx) // 3, 'carasOriginales': caras0, 'min': list(mn), 'max': list(mx), 'profundidad': PROF, 'pared': PARED, 'ao': ao_ok}, open(salida + '.json', 'w'))
+print('PARED', round(PARED, 5)); print('LISTO', nv, 'vértices', len(idx) // 3, 'triángulos; original', caras0, 'caras; AO', ao_ok)
