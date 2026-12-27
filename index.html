@@ -95,7 +95,7 @@
       const largo = Math.max(document.documentElement.scrollHeight, h * 5), lista = [];
       for (let c = 0; c < cols; c++) { const des = c % 2 ? -tam / 2 : 0, n = Math.ceil((largo - des) / tam);
         for (let i = 0; i < n; i++) { const k = (i + c) % 2 ? 'd' : 'a';
-          lista.push({ malla: `assets/arabesco_${k}.malla`, textura: `assets/arabesco_${k}.webp`, x: ancho * (c + .5), y: des + tam * (i + .5), tam, espejo: (i + c * 3) % 4 > 1 }); } }
+          lista.push({ malla: `assets/arabesco_${k}.malla`, textura: `assets/arabesco_${k}.webp`, texturaChica: `assets/arabesco_${k}_chica.webp`, x: ancho * (c + .5), y: des + tam * (i + .5), tam, espejo: (i + c * 3) % 4 > 1 }); } }
       return lista; },
     ...(q.get('modo') ? { modo: q.get('modo') } : {}), ...(q.get('dpr') ? { dprMax: +q.get('dpr') } : {}),
   });

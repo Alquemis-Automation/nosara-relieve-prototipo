@@ -180,24 +180,32 @@ export function crearRelieve(canvas, opciones = {}) {
     mallas.set(url, { vao, n: d.cab.i, zmax: d.cab.zmax, ancho: d.cab.ancho || 1, z0: d.cab.zpared || 0, datos: d });
     despertar();
   }
+  const texDe = (z) => (z.texturaChica && canvas.clientWidth < 700) ? z.texturaChica : z.textura;   // en teléfono basta la textura chica
   const texturas = new Map();   // url → textura de detalle (o null mientras llega)
   function cargarTextura(url) {
     if (texturas.has(url)) return; texturas.set(url, null);
-    const im = new Image(); im.decoding = 'async';
-    im.onload = () => { if (perdido) return; const t = tex(gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+    const subir = (im) => { if (perdido) return; const t = tex(gl.LINEAR_MIPMAP_LINEAR, gl.CLAMP_TO_EDGE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
       const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-      texturas.set(url, t); bytesTexturas++; despertar(); };
-    im.src = url;
+      texturas.set(url, t); bytesTexturas++; if (im.close) im.close(); despertar(); };
+    const conImagen = () => { const im = new Image(); im.decoding = 'async'; im.onload = () => subir(im); im.src = url; };
+    // La imagen se descomprime fuera del hilo principal; al llegar solo queda subirla a la tarjeta.
+    if (self.createImageBitmap) fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then(subir, conImagen);
+    else conImagen();
   }
-  let bytesTexturas = 0;
+  let bytesTexturas = 0, conTrabajador = 0;
   async function cargarMalla(url) {
     if (mallas.has(url)) return; mallas.set(url, {});
     const buf = await (await fetch(url)).arrayBuffer(); bytesMallas += buf.byteLength;
-    await MeshoptDecoder.ready;
     const dv = new DataView(buf), lc = dv.getUint32(0, true), cab = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, lc)));
-    const vb = new Uint8Array(cab.v * cab.stride), ib = new Uint32Array(cab.i);
-    MeshoptDecoder.decodeVertexBuffer(vb, cab.v, cab.stride, new Uint8Array(buf, 4 + lc, cab.bv));
-    MeshoptDecoder.decodeIndexBuffer(new Uint8Array(ib.buffer), cab.i, 4, new Uint8Array(buf, 4 + lc + cab.bv, cab.bi));
+    // La malla se descomprime en un trabajador aparte (si el navegador no lo deja, en el hilo principal).
+    if (!conTrabajador) { conTrabajador = 1; try { MeshoptDecoder.useWorkers(1); } catch (e) { conTrabajador = 2; } }
+    await MeshoptDecoder.ready;
+    const fv = new Uint8Array(buf, 4 + lc, cab.bv), fi = new Uint8Array(buf, 4 + lc + cab.bv, cab.bi); let vb, ib;
+    try { if (conTrabajador !== 1) throw 0;
+      [vb, ib] = await Promise.all([MeshoptDecoder.decodeGltfBufferAsync(cab.v, cab.stride, fv, 'ATTRIBUTES'), MeshoptDecoder.decodeGltfBufferAsync(cab.i, 4, fi, 'TRIANGLES')]);
+      ib = new Uint32Array(ib.buffer, ib.byteOffset, cab.i);
+    } catch (e) { vb = new Uint8Array(cab.v * cab.stride); ib = new Uint32Array(cab.i);
+      MeshoptDecoder.decodeVertexBuffer(vb, cab.v, cab.stride, fv); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(ib.buffer), cab.i, 4, fi); }
     if (!perdido) subirMalla(url, { cab, vb, ib });
   }
 
@@ -205,7 +213,7 @@ export function crearRelieve(canvas, opciones = {}) {
   const esTactil = !hayHover;
   function colocar() { piezas = typeof P.piezas === 'function' ? P.piezas(cw, ch) : P.piezas; pedirCercanas(scrollY); }
   // Cada malla se descarga cuando su pieza está a menos de pantalla y media: la primera carga solo trae lo que se ve.
-  function pedirCercanas(sy) { for (const z of piezas) if (z.y + z.tam > sy - ch && z.y - z.tam < sy + ch * 2.5) { cargarMalla(z.malla); if (z.textura) cargarTextura(z.textura); } }
+  function pedirCercanas(sy) { for (const z of piezas) if (z.y + z.tam > sy - ch && z.y - z.tam < sy + ch * 2.5) { cargarMalla(z.malla); const t = texDe(z); if (t) cargarTextura(t); } }
   function medir(forzar) {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     const dpr = Math.min(devicePixelRatio || 1, P.dprMax) * escala, bw = Math.round(w * dpr), bh = Math.round(h * dpr);
@@ -255,7 +263,7 @@ export function crearRelieve(canvas, opciones = {}) {
       if (z.y + z.tam < sy - 300 || z.y - z.tam > sy + ch + 300) continue;       // fuera de pantalla
       const r = (z.rot || 0) * Math.PI / 180;
       gl.uniform2f(u.uCentro, z.x, z.y); gl.uniform1f(u.uTam, z.tam); gl.uniform1f(u.uZmax, m.zmax); gl.uniform1f(u.uAncho, m.ancho); gl.uniform1f(u.uZ0, m.z0);
-      if (u.uDetalle) { const t = z.textura && texturas.get(z.textura); gl.uniform1f(u.uConDetalle, t ? 1 : 0); if (t) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u.uDetalle, 4); } }
+      if (u.uDetalle) { const t = texDe(z) && texturas.get(texDe(z)); gl.uniform1f(u.uConDetalle, t ? 1 : 0); if (t) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u.uDetalle, 4); } }
       // Material propio de la pieza (un hilo dorado sobre el yeso): { color, colorSombra, colorBrillo, metal }
       gl.uniform1f(u.uMetal, z.color ? (z.metal ?? 1) : 0); {
         if (z.color) { gl.uniform3fv(u.uTBase, hex(z.color)); gl.uniform3fv(u.uTSombra, hex(z.colorSombra || '#7a5524')); gl.uniform3fv(u.uTBrillo, hex(z.colorBrillo || '#fff3cf')); } }
@@ -285,8 +293,10 @@ export function crearRelieve(canvas, opciones = {}) {
     const asentado = pintando && !pt.auto && Math.abs(pt.x - pt.sx) + Math.abs(pt.y - pt.sy) < .5 && t - pt.ultimo > (P.duracion + 1) * 1000;
     if (pintando && !asentado) pt.vivo = t;
     // La mirada se inclina un poco hacia el puntero: se nota el volumen.
-    const ix = pt.sx > -9000 ? (pt.sx / cw - .5) * -.10 : 0, iy = pt.sx > -9000 ? (pt.sy / ch - .5) * -.10 : 0;
-    inclina[0] += (ix - inclina[0]) * k * .5; inclina[1] += (iy - inclina[1]) * k * .5;
+    // Solo cuenta un puntero que está dentro de la ventana: al soltar el dedo su posición se va lejos y estiraba las formas.
+    const lim = (v) => Math.max(-.5, Math.min(.5, v)), dentro = !fijo && pt.sx > -cw * .5 && pt.sx < cw * 1.5 && pt.sy > -ch * .5 && pt.sy < ch * 1.5;
+    const ix = dentro ? lim(pt.sx / cw - .5) * -.10 : 0, iy = dentro ? lim(pt.sy / ch - .5) * -.10 : 0;
+    if (fijo) inclina[0] = inclina[1] = 0; else { inclina[0] += (ix - inclina[0]) * k * .5; inclina[1] += (iy - inclina[1]) * k * .5; }
     bajaAcum += dt / P.duracion; const pasos = Math.floor(bajaAcum * 255); bajaAcum -= pasos / 255;
 
     // 1) máscara

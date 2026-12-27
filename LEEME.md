@@ -201,3 +201,9 @@ Una pieza de la lista puede llevar `color` (y, si se quiere, `colorSombra`, `col
 ## Valores predeterminados y profundidad
 
 Los valores de fábrica son los que Webb aprobó en el panel: luz a 100°, altura 0.44, grano 2, duración 4.8 s, perspectiva 0, sombra `#cdc7c1`. `profundidad` (1 por defecto, de 0.3 a 2.5 en el panel) multiplica la altura del relieve y lo marcado de sus surcos; la altura de la luz se sigue ajustando con `luzAltura`.
+
+## Carga sin bloquear y textura chica para teléfono
+
+Las mallas se descomprimen en un trabajador aparte (el descompresor lo crea él mismo desde un `blob:`; si la política de seguridad del sitio lo impide, cae al hilo principal sin fallar) y las texturas se descomprimen con `createImageBitmap`. Medido en teléfono simulado con procesador 4× más lento: de 1240 ms de bloqueo (tareas de 542 y 525 ms) a unos 220 ms (la mayor, 80 ms).
+
+Una pieza puede llevar `texturaChica` además de `textura`; se usa cuando el lienzo mide menos de 700 px de ancho. Para el arabesco: `assets/arabesco_a_chica.webp` y `arabesco_d_chica.webp` (2160×2720, unos 670 KB cada una en vez de 1,2 MB). Se generan con `cwebp -q 92 -m 6 -resize 2160 2720 arabesco_a.webp -o arabesco_a_chica.webp`.
