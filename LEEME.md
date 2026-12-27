@@ -128,7 +128,7 @@ Abrir `http://localhost:4317/`. Variantes: `?modo=scroll|dedo|ambos|inclinacion|
 ## Parámetros (los define dirección de arte)
 
 `crearRelieve(canvas, { ... })` en `relieve.js`, y `ajustar({...})` en vivo:
-`colorBase`, `colorSombra`, `colorBrillo`, `luzAngulo`, `luzAltura`, `fuerza`, `grano`, `radio`, `duracion`, `dprMax`, `mosaicoMin`, `modo`, `textura`.
+`colorBase`, `colorSombra`, `colorBrillo`, `luzAngulo`, `luzAltura`, `profundidad`, `fuerza`, `grano`, `radio`, `duracion`, `dprMax`, `mosaicoMin`, `modo`, `textura`.
 
 ## FORMATO DE LOS RELIEVES (para la sesión de modelos 3D)
 
@@ -197,3 +197,7 @@ Si el modelo trae su propia losa en el plano de la pared, `preparar_blender.py` 
 ## Piezas con material propio (hilo dorado)
 
 Una pieza de la lista puede llevar `color` (y, si se quiere, `colorSombra`, `colorBrillo`, `metal` de 0 a 1): `{ malla, x, y, tam, color: '#c9a15a' }`. El color solo aparece conforme la pieza se revela; aplastada es yeso como todo lo demás. Para que una parte suelta calce sobre otra pieza, se prepara con el encuadre de la pieza base: `preparar_blender.py -- hilo.glb salida 20000 0.07 --frente=y --marco=<base>.json`, y se monta con los mismos `x`, `y` y `tam`.
+
+## Valores predeterminados y profundidad
+
+Los valores de fábrica son los que Webb aprobó en el panel: luz a 100°, altura 0.44, grano 2, duración 4.8 s, perspectiva 0, sombra `#cdc7c1`. `profundidad` (1 por defecto, de 0.3 a 2.5 en el panel) multiplica la altura del relieve y lo marcado de sus surcos; la altura de la luz se sigue ajustando con `luzAltura`.

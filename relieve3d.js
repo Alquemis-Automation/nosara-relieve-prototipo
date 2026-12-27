@@ -60,7 +60,7 @@ precision highp float;
 in vec4 aPos; in vec3 aNor;
 ${COMUN}
 uniform sampler2D uMask;
-uniform vec2 uCentro; uniform float uTam, uZmax, uTodo, uPersp; uniform vec4 uRot; uniform vec2 uInclina; uniform int uModo; uniform float uAncho, uZ0;
+uniform vec2 uCentro; uniform float uTam, uZmax, uTodo, uPersp, uProf; uniform vec4 uRot; uniform vec2 uInclina; uniform int uModo; uniform float uAncho, uZ0;
 out vec3 vN; out vec2 vPag, vUv; out float vAo, vSube, vMarca, vAlto, vF;
 void main(){
   vec2 l = vec2(aPos.x, -aPos.y)*.5;                          // local, y hacia abajo
@@ -77,11 +77,11 @@ void main(){
   float zz = aPos.z - uZ0;                                    // altura sobre la pared; negativa = tallado hacia adentro
   float capas = mix(1., sube, max(zz, 0.)*.6);                     // lo más alto se levanta de último (sin cruzarse con lo de abajo)
   float zr = zz*(sube*capas + .004);
-  float alto = zr*uZmax*uTam;                                 // altura en px
+  float alto = zr*uZmax*uTam*uProf;                                 // altura en px
   vec3 n = vec3(aNor.x, -aNor.y, aNor.z);
   n.xy = vec2(n.x*uRot.x - n.y*uRot.y, n.x*uRot.y + n.y*uRot.x); n.x *= uRot.z;
   float f = mix(.36*marca, 1., sube);                          // cuánta forma se deja ver en la luz
-  vN = vec3(n.xy*f, mix(1., n.z, f)); vF = f; vUv = vec2(aPos.x*.5/uAncho + .5, .5 - aPos.y*.5);
+  vN = vec3(n.xy*f*uProf, mix(1., n.z, f)); vF = f; vUv = vec2(aPos.x*.5/uAncho + .5, .5 - aPos.y*.5);
   vPag = pag; vAo = mix(1., aPos.w, sube); vSube = sube; vMarca = marca*(1.-sube); vAlto = alto;
   vec2 fuga = (px - uRes*.5)/uRes.x*uPersp + uInclina;        // perspectiva suave: lo alto se abre hacia afuera
   if (uModo == 1) px -= uLuz.xy/uLuz.z*min(alto, 400.)*.55;   // sombra sobre la pared
@@ -97,7 +97,7 @@ const FRAG_PIEZA = `#version 300 es
 precision highp float;
 ${COMUN}
 uniform sampler2D uSombraTex; uniform vec2 uTexel;
-uniform sampler2D uDetalle; uniform float uConDetalle; uniform vec4 uRot;
+uniform sampler2D uDetalle; uniform float uConDetalle, uProf; uniform vec4 uRot;
 in vec3 vN; in vec2 vPag, vUv; in float vAo, vSube, vMarca, vAlto, vF; out vec4 o;
 void main(){
   vec3 N = normalize(vN); float ao = vAo;
@@ -105,7 +105,7 @@ void main(){
     float u = clamp(vUv.x, .003, .997)/3.;                     // tres columnas: normal x, normal y, oclusión
     vec2 n = vec2(texture(uDetalle, vec2(u, vUv.y)).r, texture(uDetalle, vec2(u + 1./3., vUv.y)).r)*2. - 1.; float tao = texture(uDetalle, vec2(u + 2./3., vUv.y)).r;
     n = vec2(n.x*uRot.x - n.y*uRot.y, n.x*uRot.y + n.y*uRot.x); n.x *= uRot.z;
-    N = normalize(vec3(n*vF, mix(1., sqrt(max(1. - dot(n, n), .03)), vF))); ao = mix(1., tao, vSube);
+    N = normalize(vec3(n*vF*uProf, mix(1., sqrt(max(1. - dot(n, n), .03)), vF))); ao = mix(1., tao, vSube);
   }
   if (N.z < 0.) N = -N;
   // Papel rayado: trazos finos mientras la pieza está aplastada; se borran solos.
@@ -121,9 +121,9 @@ void main(){
 }`;
 
 const POR_DEFECTO = {
-  colorBase: '#e9e4db', colorSombra: '#6f675e', colorBrillo: '#ffffff',
-  luzAngulo: 222, luzAltura: 0.5, grano: 1,
-  radio: 0, duracion: 3.6, dprMax: 2, perspectiva: 0.55, modo: 'auto',
+  colorBase: '#e9e4db', colorSombra: '#cdc7c1', colorBrillo: '#ffffff',
+  luzAngulo: 100, luzAltura: 0.44, grano: 2, profundidad: 1,
+  radio: 0, duracion: 4.8, dprMax: 2, perspectiva: 0, modo: 'auto',
   piezas: [],               // [{ malla: 'url', textura?, x, y, tam, rot, espejo, color? }] en px de página; o una función (ancho, alto) => [...]
 };
 const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
@@ -248,7 +248,7 @@ export function crearRelieve(canvas, opciones = {}) {
     const u = pr.u; gl.useProgram(pr.p); comunes(pr, sy);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, masc[0].t); gl.uniform1i(u.uMask, 1);
     if (u.uSombraTex) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, somb.t); gl.uniform1i(u.uSombraTex, 3); gl.uniform2f(u.uTexel, 1 / somb.w, 1 / somb.h); }
-    gl.uniform1i(u.uModo, modoP); gl.uniform1f(u.uTodo, fijo ? .8 : 0); gl.uniform1f(u.uPersp, P.perspectiva); gl.uniform2f(u.uInclina, inclina[0], inclina[1]);
+    gl.uniform1i(u.uModo, modoP); gl.uniform1f(u.uTodo, fijo ? .8 : 0); gl.uniform1f(u.uPersp, P.perspectiva); gl.uniform1f(u.uProf, P.profundidad); gl.uniform2f(u.uInclina, inclina[0], inclina[1]);
     let n = 0;
     for (const z of piezas) {
       const m = mallas.get(z.malla); if (!m || !m.vao) continue;
