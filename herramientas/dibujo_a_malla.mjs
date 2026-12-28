@@ -55,12 +55,34 @@ const caja = (src, r) => { const t = new Float32Array(N), o = new Float32Array(N
   for (let i = 0; i < N; i++) sd[i] = fuera[i] ? -(dF[i] - .5) : dD[i] - .5;
   sd = caja(caja(caja(sd, rb), rb), rb);
   for (let i = 0; i < N; i++) { fuera[i] = sd[i] <= 0 ? 1 : 0; dD[i] = Math.max(0, sd[i]); dF[i] = Math.max(0, -sd[i]); } }
+// Paso 3 del método, capas: cada forma cerrada por líneas (una hoja, un pétalo, un tramo de tallo) es una pieza con su
+// propio nivel. Lo ancho queda arriba, lo delgado abajo, y cada pieza se inclina un poco para montarse sobre la vecina.
+const CAPAS = +op('capas', 1), nivel = new Float32Array(N).fill(1);
+if (CAPAS > 0) { const rc = Math.max(1, Math.round(+op('cierre', 1.5) * E)), muro = caja(caja(Float32Array.from(linea), rc), rc);   // líneas engordadas: cierran los trazos que casi se tocan
+  const libre = (i) => !fuera[i] && muro[i] < .06, dP = distancia(i => !libre(i)), et = new Int32Array(N), cola = new Int32Array(N), piezas = [null];
+  for (let s0 = 0; s0 < N; s0++) { if (et[s0] || !libre(s0)) continue; const id = piezas.length; let n = 0, fin = 0, sx = 0, sy = 0, grosor = 0; cola[fin++] = s0; et[s0] = id;
+    while (n < fin) { const i = cola[n++], x = i % W, y = (i / W) | 0; sx += x; sy += y; if (dP[i] > grosor) grosor = dP[i];
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !et[j] && libre(j)) { et[j] = id; cola[fin++] = j; } }
+    let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let k = 0; k < fin; k++) { const x = cola[k] % W, y = (cola[k] / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const az = Math.sin(id * 12.9898 + (sx / fin) * .37 + (sy / fin) * .71) * 43758.5453, ang = (az - Math.floor(az)) * Math.PI * 2;
+    piezas.push({ area: fin, cx: sx / fin, cy: sy / fin, grosor, medio: Math.max(8 * E, Math.hypot(x1 - x0, y1 - y0) / 2), ux: Math.cos(ang), uy: Math.sin(ang) }); }
+  // Las líneas y los bordes toman la pieza más cercana.
+  { let n = 0, fin = 0; for (let i = 0; i < N; i++) if (et[i]) cola[fin++] = i;
+    while (n < fin) { const i = cola[n++], x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !et[j] && !fuera[j]) { et[j] = et[i]; cola[fin++] = j; } } }
+  const GRANDE = N * 0.03; let cuenta = 0;
+  for (let i = 0; i < N; i++) { const q = piezas[et[i]]; if (!q) continue; const x = i % W, y = (i / W) | 0;
+    if (q.area > GRANDE || q.area < 60 * E * E) { nivel[i] = 0.5 + 0.5 * Math.sqrt(Math.min(1, dD[i] / (40 * E))) * 0.8; continue; }   // trozos enormes (líneas abiertas) o migajas: como antes
+    const base = 0.32 + 0.56 * Math.sqrt(Math.min(1, q.grosor / (26 * E))), incl = Math.max(-1, Math.min(1, ((x - q.cx) * q.ux + (y - q.cy) * q.uy) / q.medio));
+    const lomo = 0.84 + 0.16 * Math.sqrt(Math.min(1, dP[i] / Math.max(1, q.grosor)));   // cada pieza es un poco almohadillada
+    nivel[i] = Math.min(1, base * (1 + 0.26 * CAPAS * incl) * lomo); }
+  for (const q of piezas) if (q && q.area <= GRANDE && q.area >= 60 * E * E) cuenta++;
+  const rn = Math.max(1, Math.round(0.9 * E)), nb = caja(caja(nivel, rn), rn); nivel.set(nb); console.log(`capas: ${cuenta} piezas con nivel propio de ${piezas.length - 1}`); }
 let surco = new Float32Array(N), h = new Float32Array(N);
 for (let i = 0; i < N; i++) { const d = dD[i]; if (d <= 0) continue;
   const p = d >= R ? 1 : Math.pow(Math.sin(d / R * Math.PI / 2), 0.8), gordo = Math.min(1, d / (40 * E));
-  h[i] = p * (0.5 + 0.5 * Math.sqrt(gordo)); if (linea[i] && d > 4 * E) surco[i] = 1; }
+  h[i] = p * (CAPAS > 0 ? nivel[i] : 0.5 + 0.5 * Math.sqrt(gordo)); if (linea[i] && d > 4 * E) surco[i] = 1; }
 const rs = Math.max(1, Math.round(1.6 * E)); surco = caja(caja(caja(surco, rs), rs), rs);
-for (let i = 0; i < N; i++) h[i] *= 1 - 0.5 * Math.min(1, surco[i] * 2.4);
+for (let i = 0; i < N; i++) h[i] *= 1 - (CAPAS > 0 ? 0.36 : 0.5) * Math.min(1, surco[i] * 2.4);
 h = caja(caja(caja(h, 1), 1), 1);
 for (let i = 0; i < N; i++) if (fuera[i]) h[i] = 0;
 const hb = caja(caja(h, Math.round(9 * E)), Math.round(9 * E));

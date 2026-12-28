@@ -207,3 +207,7 @@ Los valores de fábrica son los que Webb aprobó en el panel: luz a 100°, altur
 Las mallas se descomprimen en un trabajador aparte (el descompresor lo crea él mismo desde un `blob:`; si la política de seguridad del sitio lo impide, cae al hilo principal sin fallar) y las texturas se descomprimen con `createImageBitmap`. Medido en teléfono simulado con procesador 4× más lento: de 1240 ms de bloqueo (tareas de 542 y 525 ms) a unos 220 ms (la mayor, 80 ms).
 
 Una pieza puede llevar `texturaChica` además de `textura`; se usa cuando el lienzo mide menos de 700 px de ancho. Para el arabesco: `assets/arabesco_a_chica.webp` y `arabesco_d_chica.webp` (2160×2720, unos 670 KB cada una en vez de 1,2 MB). Se generan con `cwebp -q 92 -m 6 -resize 2160 2720 arabesco_a.webp -o arabesco_a_chica.webp`.
+
+## Capas en el arabesco (paso 3)
+
+`dibujo_a_malla.mjs` separa ahora el dibujo en piezas cerradas por líneas (unas 300 por panel) y le da a cada una su nivel: lo ancho arriba, lo delgado abajo, con una inclinación leve para montarse sobre la vecina. Se apaga con `--capas=0` y se exagera con `--capas=1.5`. Resultado medido con capturas (`capturas/v2/capas-antes-despues.jpg`, profundidad 2): el cambio casi no se nota con la luz suave aprobada; lo que el ojo lee es el borde exterior y la sombra sobre la pared, no los escalones internos.
